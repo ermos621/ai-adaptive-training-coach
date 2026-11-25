@@ -116,6 +116,8 @@ function runSelfTests() {
     new Date(2026, 10, 24, 22), { phase: 'BUILD' }, {}
   );
   assert(walkReasons.length === 0, 'BUG-12 light walk on Rest day triggered AI');
+  const recRunEv = { id: 'rr', date: '2026-11-27', title: 'Recovery Run', desc: '', meta: { isRest: false, tier: 'RECOVERY', sport: 'Run', targetKm: 4, targetMin: 30, hasGym: false, gymMin: 0, intensity: 'EASY', locked: false } };
+  assert(Coach.evaluateGatekeeper([recRunEv], [{ name: 'Shakeout', type: 'Run', min: 30, km: 4, load: 35 }], { evaluatedLoad: 35, acute7d: 300, chronicWeeklyAvg: 300, acwr: 1.0, daysTracked: 20 }, new Date(2026, 10, 27, 22), { phase: 'BUILD' }, {}).length === 0, 'Planned Recovery Run falsely triggered Rest-day rule');
 
   // 9. BUG-14: Hybrid day HR cap applies per matched workout, not across all runs
   const hrReasons = Coach.evaluateGatekeeper(

@@ -1,11 +1,31 @@
 const AIRouter = (() => {
+  function scoreModelId(id) {
+    if (/exp|image|audio|tts|8b|computer|embedding|aqa|robotics|veo|imagen|gemma/i.test(id)) return null;
+    if (/^gemini-flash-latest$/i.test(id)) return { tier: 2, ver: 0, sub: 1 };
+    if (/^gemini-flash-lite-latest$/i.test(id)) return { tier: 4, ver: 0, sub: 1 };
+
+    const m = id.match(/^gemini-(\d+(?:\.\d+)?)-([a-z0-9-]+)$/i);
+    if (!m) return null;
+    const ver = parseFloat(m[1]);
+    const suffix = m[2].toLowerCase();
+    if (/pro/i.test(suffix)) return null;
+
+    const isLite = /lite/.test(suffix);
+    const isPreview = /preview/.test(suffix);
+    let tier = 1;
+    if (isLite) tier = 3;
+    else if (isPreview) tier = 2;
+
+    return { tier, ver, sub: isPreview ? 0 : 1 };
+  }
+
   function discoverLatestFlashModels(apiKey) {
     const cache = CacheService.getScriptCache();
-    const cached = cache.get('GEMINI_FLASH_MODELS');
+    const cached = cache.get('GEMINI_FLASH_MODELS_V2');
     if (cached) return JSON.parse(cached);
 
     try {
-      const flashModels = [], liteModels = [], aliases = [];
+      const buckets = { 1: [], 2: [], 3: [], 4: [] };
       let pageToken = '';
       let page = 0;
 
@@ -17,39 +37,35 @@ const AIRouter = (() => {
         (data.models || []).forEach(m => {
           if (!(m.supportedGenerationMethods || []).includes('generateContent')) return;
           const id = (m.name || '').replace(/^models\//, '');
-          if (/exp|image|audio|tts|8b|computer/i.test(id)) return;
-          if (/^gemini-flash(-lite)?-latest$/i.test(id)) {
-            aliases.push(id);
-            return;
-          }
-          const verMatch = id.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/i);
-          if (!verMatch) return;
-          const ver = parseFloat(verMatch[1]);
-          if (verMatch[2]) liteModels.push({ id, ver });
-          else flashModels.push({ id, ver });
+          const scored = scoreModelId(id);
+          if (scored) buckets[scored.tier].push({ id, ver: scored.ver, sub: scored.sub });
         });
 
         pageToken = data.nextPageToken || '';
         page++;
       } while (pageToken && page < 5);
 
-      flashModels.sort((a, b) => b.ver - a.ver);
-      liteModels.sort((a, b) => b.ver - a.ver);
+      const sortDesc = arr => arr.sort((a, b) => (b.ver - a.ver) || (b.sub - a.sub));
+      sortDesc(buckets[1]);
+      sortDesc(buckets[2]);
+      sortDesc(buckets[3]);
+      sortDesc(buckets[4]);
 
       const ordered = [];
-      if (flashModels.length) ordered.push(flashModels[0].id);
-      if (liteModels.length) ordered.push(liteModels[0].id);
-      if (flashModels.length > 1) ordered.push(flashModels[1].id);
-      aliases.sort().forEach(a => { if (!ordered.includes(a)) ordered.push(a); });
+      const addUnique = id => { if (id && !ordered.includes(id)) ordered.push(id); };
+      buckets[1].slice(0, 2).forEach(x => addUnique(x.id));
+      buckets[2].slice(0, 1).forEach(x => addUnique(x.id));
+      buckets[3].slice(0, 2).forEach(x => addUnique(x.id));
+      buckets[4].slice(0, 1).forEach(x => addUnique(x.id));
 
       if (ordered.length > 0) {
-        cache.put('GEMINI_FLASH_MODELS', JSON.stringify(ordered), 21600);
+        cache.put('GEMINI_FLASH_MODELS_V2', JSON.stringify(ordered), 21600);
         return ordered;
       }
     } catch (e) {
       Logger.log('Model discovery warning (using defaults): ' + e.message);
     }
-    return ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+    return ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
   }
 
   function resolveCandidateModels(apiKey, cfg) {
@@ -65,7 +81,7 @@ const AIRouter = (() => {
   function invokeJson(apiKey, cfg, systemPrompt, payload, responseSchema) {
     if (!apiKey) throw new Error('GEMINI_API_KEY is missing.');
     const candidates = resolveCandidateModels(apiKey, cfg);
-    let lastErr = null;
+    const errors = [];
 
     for (const model of candidates) {
       const endpoint = `${Config.DEFAULTS.GEMINI_API_BASE}/models/${model}:generateContent`;
@@ -83,7 +99,7 @@ const AIRouter = (() => {
         const res = Http.fetchWithRetry(endpoint, {
           method: 'post', contentType: 'application/json',
           headers: { 'x-goog-api-key': apiKey }, payload: JSON.stringify(body)
-        }, 2);
+        }, 3);
         const parsed = JSON.parse(res.getContentText());
         const cand = parsed.candidates && parsed.candidates[0];
         if (!cand || !cand.content || !cand.content.parts || !cand.content.parts[0]) {
@@ -91,12 +107,12 @@ const AIRouter = (() => {
         }
         return JSON.parse(cand.content.parts[0].text);
       } catch (err) {
-        lastErr = err;
         if (/HTTP 40[013]/.test(err.message)) throw err;
+        errors.push(`${model}: ${err.message}`);
         Logger.log(`Model "${model}" unavailable/quota-limited (${err.message}); trying next...`);
       }
     }
-    throw lastErr;
+    throw new Error(`All AI models failed -> ${errors.join(' | ')}`);
   }
 
   function generatePlan(payload, apiKey, cfg) {
@@ -105,7 +121,7 @@ const AIRouter = (() => {
       'Generate daysCount daily plans starting at startDate.',
       'Rules: 1) Progress weekly load <=15%. 2) Never stack two HARD days consecutively.',
       '3) Respect seasonContext.phase (POST_ULTRA_OR_MARATHON_RECOVERY = strictly Z1/mobility; TAPER = cut volume 25-50%; PEAK_SPECIFICITY = match nextRace.type).',
-      '4) Format every non-Rest description clearly with bullet points: Warm-up, Main Set (specific exercises/sets/reps/RPE for strength, or distance/paces/Target HR for endurance), and Cooldown.',
+      '4) Format every non-Rest description with newline-separated bullet lines (\\n\u2022 Warm-up: ...\\n\u2022 Main Set: ...\\n\u2022 Cooldown: ...). Be specific (exercises/sets/reps/RPE or distance/pace/Target HR) and keep it concise.',
       '5) If includeNutrition is true, include daily kcal & macros at the bottom.'
     ].join('\n');
 

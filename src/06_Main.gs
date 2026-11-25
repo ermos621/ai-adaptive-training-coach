@@ -72,7 +72,9 @@ function runDailyCoach() {
     return { status: 'ADJUSTED', message: `${logs.length} update(s) applied. ${aiResult.coachNote}`, triggers };
   } catch (err) {
     try {
-      const email = Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail();
+      let email = '';
+      try { email = Session.getEffectiveUser().getEmail(); } catch (_) {}
+      if (!email) { try { email = Session.getActiveUser().getEmail(); } catch (_) {} }
       if (email) MailApp.sendEmail(email, `[AI Coach Error] ${DateUtil.format(now, tz)}`, err.stack || err.message);
     } catch (mailErr) {
       Logger.log('Error notification email failed: ' + mailErr.message);

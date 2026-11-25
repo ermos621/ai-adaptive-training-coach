@@ -56,17 +56,20 @@ const DateUtil = (() => {
 const Http = (() => {
   function fetchWithRetry(url, options = {}, maxRetries = 3) {
     const opts = Object.assign({}, options, { muteHttpExceptions: true });
+    let lastCode = 0, lastBody = '';
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       const res = UrlFetchApp.fetch(url, opts);
       const code = res.getResponseCode();
       if (code >= 200 && code < 300) return res;
+      lastCode = code;
+      lastBody = res.getContentText();
       if (code === 429 || code >= 500) {
         Utilities.sleep(1000 * Math.pow(2, attempt));
         continue;
       }
-      throw new Error(`HTTP ${code} from ${url}: ${res.getContentText()}`);
+      throw new Error(`HTTP ${code} from ${url}: ${lastBody}`);
     }
-    throw new Error(`Failed after ${maxRetries} retries calling ${url}`);
+    throw new Error(`HTTP ${lastCode} after ${maxRetries} retries calling ${url}: ${lastBody.slice(0, 300)}`);
   }
   return { fetchWithRetry };
 })();

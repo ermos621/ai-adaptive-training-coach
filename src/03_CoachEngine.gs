@@ -231,7 +231,7 @@ const Coach = (() => {
       }
       return null;
     },
-    (ctx) => (ctx.actionable.length === 0 && ctx.unplannedActiveMin > 25 ? `Unplanned ${ctx.unplannedActiveMin}m workout on Rest day` : null),
+    (ctx) => (ctx.planned.every(e => e.meta.isRest) && ctx.unplannedActiveMin > 25 ? `Unplanned ${ctx.unplannedActiveMin}m workout on Rest day` : null),
     (ctx) => {
       if (ctx.actionable.length === 0 || (ctx.plannedKm === 0 && ctx.plannedEnduranceMin === 0)) return null;
       if (ctx.enduranceActual.length === 0) return ctx.hasKey ? 'Missed KEY endurance session' : null;
