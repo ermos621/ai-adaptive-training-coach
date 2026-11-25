@@ -105,7 +105,8 @@ const AIRouter = (() => {
       'Generate daysCount daily plans starting at startDate.',
       'Rules: 1) Progress weekly load <=15%. 2) Never stack two HARD days consecutively.',
       '3) Respect seasonContext.phase (POST_ULTRA_OR_MARATHON_RECOVERY = strictly Z1/mobility; TAPER = cut volume 25-50%; PEAK_SPECIFICITY = match nextRace.type).',
-      '4) If includeNutrition is true, include daily kcal & macros at the bottom.'
+      '4) Format every non-Rest description clearly with bullet points: Warm-up, Main Set (specific exercises/sets/reps/RPE for strength, or distance/paces/Target HR for endurance), and Cooldown.',
+      '5) If includeNutrition is true, include daily kcal & macros at the bottom.'
     ].join('\n');
 
     const schema = {

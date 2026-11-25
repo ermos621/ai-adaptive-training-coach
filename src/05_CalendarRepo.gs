@@ -23,7 +23,7 @@ const CalendarRepo = (() => {
         targetMin: (isRest || isStrengthOnly) ? 0 : (d.durationMin || 45),
         hasGym: isStrengthOnly || !!d.gymMin,
         gymMin: isStrengthOnly ? (d.gymMin || d.durationMin || 45) : (d.gymMin || 0),
-        targetMaxHR: isRest ? null : (d.targetMaxHR || null),
+        targetMaxHR: (isRest || isStrengthOnly) ? null : (d.targetMaxHR || null),
         tier: isRest ? 'RECOVERY' : d.tier,
         intensity: isRest ? 'EASY' : d.intensity,
         locked: !!d.locked,
