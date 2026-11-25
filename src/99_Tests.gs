@@ -29,7 +29,8 @@ function runSelfTests() {
   assert(swimMeta.targetKm === 1.5 && swimMeta.targetMin !== 500, 'BUG-02a Swim 1500m misparsed');
   const intMeta = Coach.parseEvents([mockEv('Intervals 5x1000m', 'Hard session')], 'UTC')[0].meta;
   assert(intMeta.isRest === false && intMeta.targetKm === 5, 'BUG-02b Intervals 5x1000m misclassified as Rest');
-  const rowMeta = Coach.parseEvents([mockEv('Easy Run', 'Save energy for tomorrow')], 'UTC')[0].meta;
+  assert(Coach.detectSport('Easy Run Save energy for tomorrow') === 'Run', 'BUG-10 detectSport failed');
+  const rowMeta = Coach.parseEvents([mockEv('Easy Run 5km', 'Save energy for tomorrow')], 'UTC')[0].meta;
   assert(rowMeta.sport === 'Run', 'BUG-10 "energy/tomorrow" misclassified as Rowing');
 
   // 4. BUG-03, BUG-04, BUG-15: Guardrails
