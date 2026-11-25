@@ -1,0 +1,16 @@
+# Google Apps Script / clasp local config & auth
+.clasprc.json
+.clasp.json
+
+# Local backups and helper scripts
+src_backup_*/
+apply-fixes.ps1
+
+# Secrets & logs
+.env
+*.log
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,163 @@
+function runSelfTests() {
+  const assert = (cond, msg) => { if (!cond) throw new Error('TEST FAILED: ' + msg); };
+  const mockEv = (title, desc) => {
+    const s = new Date(2027, 10, 19, 7, 0, 0);
+    return {
+      getId: () => 'e1', getTitle: () => title, getDescription: () => desc,
+      getStartTime: () => s, getEndTime: () => new Date(s.getTime() + 3600000)
+    };
+  };
+
+  // 1. Year rollover & Leap Year date math
+  assert(DateUtil.shift('2026-12-31', 1) === '2027-01-01', 'New Year rollover failed');
+  assert(DateUtil.shift('2028-02-28', 1) === '2028-02-29', 'Leap year 2028 failed');
+  assert(DateUtil.shift('2028-02-29', 1) === '2028-03-01', 'Leap day -> March failed');
+  assert(DateUtil.diffDays('2027-01-01', '2027-01-11') === 10, 'diffDays failed');
+
+  // 2. Hybrid Event Parser & [LOCKED] (no personal GF Run artifact: BUG-20)
+  const sampleTitle = '\uD83D\uDFE6 W6 HM Build: [LOCKED] Slow Jog & Upper B Gym';
+  const sampleDesc = '\u2022 05:00 AM: 4.5km Slow Jog\n - Target Pace: 6:40\u20137:10/km\n - Target HR: \u2264 130 bpm strictly\n\u2022 07:00 AM: Upper B Gym (<45 min)\n\u2022 PM: Rest & Legs Recharge';
+  const ev = Coach.parseEvents([mockEv(sampleTitle, sampleDesc)], 'UTC')[0];
+  assert(ev.meta.isRest === false, 'Hybrid day misclassified as Rest');
+  assert(ev.meta.targetKm === 4.5 && ev.meta.targetMaxHR === 130, 'Run km/HR parse failed');
+  assert(ev.meta.hasGym === true && ev.meta.gymMin === 45, 'Gym parse failed');
+  assert(ev.meta.locked === true, '[LOCKED] parse failed');
+  assert(Coach.parseEvents([mockEv('GF Run 5km', '')], 'UTC')[0].meta.locked === false, 'Personal GF Run artifact still locked');
+
+  // 3. BUG-02 & BUG-10: Metres parsing & Sport detection word boundaries
+  const swimMeta = Coach.parseEvents([mockEv('Swim 1500m', '')], 'UTC')[0].meta;
+  assert(swimMeta.targetKm === 1.5 && swimMeta.targetMin !== 500, 'BUG-02a Swim 1500m misparsed');
+  const intMeta = Coach.parseEvents([mockEv('Intervals 5x1000m', 'Hard session')], 'UTC')[0].meta;
+  assert(intMeta.isRest === false && intMeta.targetKm === 5, 'BUG-02b Intervals 5x1000m misclassified as Rest');
+  const rowMeta = Coach.parseEvents([mockEv('Easy Run', 'Save energy for tomorrow')], 'UTC')[0].meta;
+  assert(rowMeta.sport === 'Run', 'BUG-10 "energy/tomorrow" misclassified as Rowing');
+
+  // 4. BUG-03, BUG-04, BUG-15: Guardrails
+  const upcoming = [
+    { id: '1', date: '2028-05-01', title: 'Hard Tempo', meta: { intensity: 'HARD', locked: false } },
+    { id: '2', date: '2028-05-03', title: 'Easy Run', meta: { intensity: 'EASY', locked: false } },
+    { id: '3', date: '2028-05-05', title: 'Heavy Lower', meta: { intensity: 'HARD', locked: false } }
+  ];
+  const badPatches = [
+    { id: '3', action: 'update', newDate: '2028-05-02' },
+    { id: '3', action: 'update', newDate: '2028-05-03' }
+  ];
+  assert(Coach.validatePatches(badPatches, upcoming).length === 0, 'Guardrails failed to block unsafe move');
+
+  const raceLockCheck = Coach.validatePatches([
+    { id: 'R', action: 'delete' },
+    { id: 'E', action: 'update', newDate: '2027-05-03', newIntensity: 'HARD' }
+  ], [
+    { id: 'R', date: '2027-05-03', title: '[RACE] Half', meta: { intensity: 'HARD', locked: true } },
+    { id: 'E', date: '2027-05-05', title: 'Easy', meta: { intensity: 'EASY', locked: false } }
+  ], '2027-05-01', '2027-05-08');
+  assert(raceLockCheck.length === 0, 'BUG-03 rejected delete freed locked race date');
+
+  const inPlaceHard = Coach.validatePatches([
+    { id: 'a', action: 'update', newIntensity: 'HARD' },
+    { id: 'b', action: 'update', newIntensity: 'HARD' }
+  ], [
+    { id: 'a', date: '2027-05-01', title: 'Easy A', meta: { intensity: 'EASY', locked: false } },
+    { id: 'b', date: '2027-05-02', title: 'Easy B', meta: { intensity: 'EASY', locked: false } }
+  ], '2027-05-01', '2027-05-08');
+  assert(inPlaceHard.length === 1, 'BUG-04 in-place consecutive HARD escalation not blocked');
+
+  const pastMove = Coach.validatePatches(
+    [{ id: 'a', action: 'update', newDate: '2020-01-01' }],
+    [{ id: 'a', date: '2027-05-05', title: 'Run', meta: { intensity: 'EASY', locked: false } }],
+    '2027-05-01', '2027-05-08'
+  );
+  assert(pastMove.length === 0, 'BUG-15 out-of-window date move not blocked');
+
+  // 5. BUG-05: applyPatches syncs isRest/tier/targetKm when converting to Rest
+  let capturedDesc = '';
+  const fakeCal = {
+    getEventById: () => ({
+      setTitle: () => {},
+      setDescription: d => { capturedDesc = d; },
+      setTime: () => {},
+      deleteEvent: () => {}
+    })
+  };
+  const origTempo = {
+    id: 'a', date: '2027-05-05', title: 'Tempo 8km', desc: '',
+    startTime: new Date(2027, 4, 5, 7), endTime: new Date(2027, 4, 5, 8),
+    meta: { isRest: false, tier: 'KEY', sport: 'Run', targetKm: 8, targetMin: 40, intensity: 'HARD', locked: false, hasGym: false, gymMin: 0 }
+  };
+  CalendarRepo.applyPatches(fakeCal, [{
+    id: 'a', action: 'update', newTitle: 'Rest Day', newIntensity: 'EASY', newTargetMin: 0, newDescription: 'Full rest'
+  }], [origTempo]);
+  const syncedMeta = JSON.parse(capturedDesc.split(Config.DEFAULTS.META_DELIMITER)[1].trim());
+  assert(syncedMeta.isRest === true && syncedMeta.tier === 'RECOVERY' && syncedMeta.targetKm === 0, 'BUG-05 meta desync on Rest conversion');
+
+  // 6. BUG-06: Generated plan validator prevents back-to-back HARD & out-of-window days
+  const sanePlan = Coach.validateGeneratedPlan([
+    { date: '2027-05-01', sport: 'Run', intensity: 'HARD', tier: 'KEY', targetKm: 10 },
+    { date: '2027-05-02', sport: 'Run', intensity: 'HARD', tier: 'KEY', targetKm: 12 },
+    { date: '2027-05-20', sport: 'Run', intensity: 'EASY', tier: 'SUPPORT', targetKm: 5 }
+  ], '2027-05-01', 7, []);
+  assert(sanePlan.length === 2 && sanePlan[1].intensity === 'EASY', 'BUG-06 generated plan guardrails failed');
+
+  // 7. BUG-09: Sparse ACWR history must not fake a load spike
+  const store = { LOAD_HISTORY_28D: JSON.stringify([{ d: '2026-10-01', l: 400 }]) };
+  const fakeProps = { getProperty: k => store[k] || null, setProperty: (k, v) => { store[k] = v; } };
+  assert(Coach.updateAndComputeACWR(fakeProps, '2026-10-27', 400).acwr < 1.35, 'BUG-09 sparse ACWR false spike');
+
+  // 8. BUG-12: 35-min Walk on Rest day keeps 0-Token Gatekeeper silent
+  const restEv = {
+    id: 'r', date: '2026-11-24', title: 'Rest', desc: '',
+    meta: { isRest: true, tier: 'RECOVERY', sport: 'Rest', targetKm: 0, targetMin: 0, hasGym: false, gymMin: 0, intensity: 'EASY', locked: false }
+  };
+  const walkReasons = Coach.evaluateGatekeeper(
+    [restEv],
+    [{ name: 'Walk', type: 'Walk', min: 35, km: 2.5, load: 14 }],
+    { evaluatedLoad: 14, acute7d: 300, chronicWeeklyAvg: 300, acwr: 1.0, daysTracked: 20 },
+    new Date(2026, 10, 24, 22), { phase: 'BUILD' }, {}
+  );
+  assert(walkReasons.length === 0, 'BUG-12 light walk on Rest day triggered AI');
+
+  // 9. BUG-14: Hybrid day HR cap applies per matched workout, not across all runs
+  const hrReasons = Coach.evaluateGatekeeper(
+    [
+      { id: 'r1', date: '2027-11-19', title: 'Easy Jog', desc: '', meta: { isRest: false, tier: 'SUPPORT', sport: 'Run', targetKm: 4.5, targetMin: 30, targetMaxHR: 130, hasGym: false, gymMin: 0 } },
+      { id: 'r2', date: '2027-11-19', title: 'Tempo', desc: '', meta: { isRest: false, tier: 'KEY', sport: 'Run', targetKm: 10, targetMin: 50, targetMaxHR: null, hasGym: false, gymMin: 0 } }
+    ],
+    [
+      { name: 'Morning Easy', type: 'Run', sport: 'Run', min: 30, km: 4.5, avgHR: 125 },
+      { name: 'PM Tempo', type: 'Run', sport: 'Run', min: 50, km: 10, avgHR: 168 }
+    ],
+    { evaluatedLoad: 90, acute7d: 300, chronicWeeklyAvg: 300, acwr: 1.0, daysTracked: 20 },
+    new Date('2027-11-19T12:00:00Z'), { phase: 'BUILD' }, {}
+  );
+  assert(hrReasons.length === 0, 'BUG-14 HR cap leaked across multiple runs');
+
+  // 10. Hybrid Gatekeeper: detects missed KEY Lower Gym even when Run succeeded
+  const keyLegEv = Object.assign({}, ev, { title: 'Run & Lower Gym', desc: 'Lower Gym', meta: Object.assign({}, ev.meta, { tier: 'KEY' }) });
+  const legReasons = Coach.evaluateGatekeeper(
+    [keyLegEv],
+    [{ name: 'Run', type: 'Run', min: 32, km: 4.5, avgHR: 125 }],
+    { evaluatedLoad: 30, acute7d: 100, chronicWeeklyAvg: 100, acwr: 1.0, daysTracked: 20 },
+    new Date('2027-11-19T12:00:00Z'), { phase: 'BUILD' }, {}
+  );
+  assert(legReasons.some(r => /Strength/i.test(r)), 'Hybrid Gatekeeper missed skipped KEY Lower Gym');
+
+  // 11. Free-Tier Hevy via Strava Description Parser
+  const hevyStravaDesc = [
+    'Upper A chest arms', '', 'Logged with hevyapp.com', '',
+    'Incline Bench Press (Dumbbell)', 'Set 1: 28 kg x 12 @ 8 rpe', 'Set 2: 32 kg x 10', '',
+    'Triceps Dip', 'Set 1: 13 reps', 'Set 2: 11 reps', '',
+    'Lateral Raise (Dumbbell)', 'Set 1: 12 kg x 12', 'Set 2: 12 kg x 12', 'Set 3: 12 kg x 12', '',
+    'Triceps Rope Pushdown', 'Set 1: 18 kg x 13', 'Set 2: 23 kg x 9', 'Set 3: 23 kg x 8', '',
+    'Cross Body Hammer Curl', 'Set 1: 14 kg x 12', 'Set 2: 16 kg x 10', 'Set 3: 16 kg x 10', '',
+    'Cable Crunch', 'Set 1: 23 kg x 12', 'Set 2: 27 kg x 10', 'Set 3: 27 kg x 10', '',
+    'Knee Raise Parallel Bars', 'Set 1: 15 reps', 'Set 2: 15 reps', 'Set 3: 15 reps'
+  ].join('\n');
+
+  const parsedHevy = Providers.parseHevyStravaDescription(hevyStravaDesc);
+  assert(parsedHevy.totalSets === 19, `Expected 19 sets, got ${parsedHevy.totalSets}`);
+  assert(parsedHevy.totalReps === 221, `Expected 221 reps, got ${parsedHevy.totalReps}`);
+  assert(parsedHevy.volumeKg === 3017, `Expected 3017 kg, got ${parsedHevy.volumeKg}`);
+  assert(parsedHevy.avgRpe === 8, `Expected avgRpe 8, got ${parsedHevy.avgRpe}`);
+
+  Logger.log('ALL SELF-TESTS PASSED!');
+}

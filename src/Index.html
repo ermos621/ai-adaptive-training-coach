@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+      --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: #334155; }
+    .badge.ok { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid rgba(34,197,94,.4); }
+    .badge.warn { background: rgba(245,158,11,.2); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
+    .tab { padding: 10px 14px; cursor: pointer; background: none; border: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); }
+    .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.92rem; }
+    textarea { min-height: 74px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .btn { padding: 9px 14px; border-radius: 7px; border: none; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-danger { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .event-item { border-left: 3px solid var(--accent); padding: 8px 12px; background: #0f172a; border-radius: 6px; margin-bottom: 8px; }
+    .event-item.hard { border-left-color: var(--danger); }
+    .event-item.recovery { border-left-color: var(--ok); }
+    .race-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; background: #0f172a; border-radius: 7px; margin-bottom: 8px; border: 1px solid var(--border); }
+    #toast { position: fixed; bottom: 18px; right: 18px; max-width: 380px; padding: 12px 16px; border-radius: 8px; background: #0284c7; color: #fff; font-weight: 500; display: none; z-index: 99; box-shadow: 0 10px 25px rgba(0,0,0,.4); }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .checkline { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .checkline input { width: auto; }
+    footer { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--border); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>&#127939;&#8205;&#9794;&#65039; AI Adaptive Training Coach</h1>
+      <div class="badges" id="statusBadges"></div>
+    </header>
+
+    <div id="tzWarn" class="card" style="display:none; border-color:var(--warn);"></div>
+    <div id="setupGuideBanner" class="card" style="display:none; border-color:var(--accent);"></div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('dash', this)">Dashboard</button>
+      <button class="tab" onclick="switchTab('races', this)">Season &amp; Races</button>
+      <button class="tab" onclick="switchTab('profile', this)">Athlete Profile &amp; AI</button>
+      <button class="tab" onclick="switchTab('keys', this)">API Connections</button>
+    </div>
+
+    <div id="tab-dash" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <div class="stat-label">Current Season Phase</div>
+          <div class="stat-val" id="statPhase">&mdash;</div>
+          <div class="muted" id="statNextRace">No upcoming race set</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">28-Day ACWR (Fatigue Ratio)</div>
+          <div class="stat-val" id="statAcwr">&mdash;</div>
+          <div class="muted" id="statLoadDetail">7d: 0 | 28d avg: 0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Coach Rolling Memory</div>
+          <div class="muted" style="margin-top:6px" id="statMemory">Loading...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Coach Controls</strong>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runAction('uiRunDailyCoach', 'Checking Strava & adapting plan...')">&#9654; Run Coach Check Now</button>
+          <button class="btn btn-secondary" onclick="runAction('uiSetupInitialPlan', 'Generating 14-day plan onto Training calendar...')">&#128197; Generate 14-Day Plan</button>
+          <button class="btn btn-secondary" onclick="runAction('uiInstallTrigger', 'Installing nightly 10 PM trigger...')">&#9200; Enable 10 PM Auto-Sync</button>
+          <button class="btn btn-secondary" onclick="runAction('uiVerifySetup', 'Verifying APIs, Calendar & AI Models...')">&#129658; Verify Setup</button>
+          <button class="btn btn-secondary" onclick="runAction('uiRunSelfTests', 'Running unit tests...')">&#129514; Run Self-Tests</button>
+          <button class="btn btn-danger" onclick="if(confirm('Delete unlocked managed workouts so you can regenerate? [RACE] & personal events stay safe.')) runAction('uiClearUnlockedFuturePlan', 'Clearing unlocked managed workouts...')">&#128465; Clear Unlocked Plan</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Next 7 Days on &quot;<span id="calNameSpan">Training</span>&quot;</strong>
+        <div id="upcomingList" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div id="tab-races" class="panel">
+      <div class="card">
+        <strong>Add a Goal Race / Event</strong>
+        <p class="muted">Add your upcoming goal races below. The AI automatically shifts between Base, Specificity, Taper, and Post-Race Recovery&mdash;and locks <code>[RACE]</code> days on your calendar.</p>
+        <div class="row">
+          <div><label>Race Date</label><input type="date" id="raceDate"></div>
+          <div><label>Race / Event Name</label><input type="text" id="raceName" placeholder="e.g. City Half Marathon"></div>
+          <div>
+            <label>Race Type</label>
+            <select id="raceType">
+              <option value="HalfMarathon">Half Marathon</option>
+              <option value="Marathon">Marathon</option>
+              <option value="Ultra">Ultra / Time-Based</option>
+              <option value="10K">10K</option>
+              <option value="5K">5K</option>
+              <option value="Triathlon">Triathlon</option>
+              <option value="Cycling">Cycling Event</option>
+              <option value="Strength">Strength / Hyrox</option>
+            </select>
+          </div>
+          <div>
+            <label>Priority</label>
+            <select id="racePriority">
+              <option value="A">A &mdash; Main Peak</option>
+              <option value="B">B &mdash; Tune-Up / Build</option>
+            </select>
+          </div>
+        </div>
+        <label>Personal Goal / Notes</label>
+        <input type="text" id="raceGoal" placeholder="e.g. Steady Z2 effort, practice fueling">
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="addRace()">+ Add Race &amp; Lock on Calendar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Your Season Calendar</strong>
+        <div id="racesList" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div id="tab-profile" class="panel">
+      <div class="card">
+        <strong>Athlete Profile &amp; Timeless Google AI</strong>
+        <label>Overall Training Goals</label>
+        <textarea id="profGoals" placeholder="e.g. Hybrid endurance + strength build"></textarea>
+        <label>Weekly Schedule &amp; Fixed Anchors</label>
+        <textarea id="profSchedule" placeholder="e.g. Mon-Sat mornings, Sun Long Run, Fri Rest"></textarea>
+        <div class="row">
+          <div><label>Calendar Name</label><input type="text" id="profCalName"></div>
+          <div><label>Max HR (bpm)</label><input type="number" id="profMaxHR"></div>
+          <div><label>Resting HR (bpm)</label><input type="number" id="profRestHR"></div>
+          <div><label>Cycling FTP (Watts, optional)</label><input type="number" id="profFTP"></div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Google Gemini Free Model</label>
+            <select id="profModel">
+              <option value="auto">Auto &mdash; Latest Free Google Gemini (Recommended Forever)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest (Stable Rolling Alias)</option>
+              <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (High-Quota Alias)</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Pin specific model)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Pin high-quota)</option>
+            </select>
+          </div>
+        </div>
+        <div class="checkline"><input type="checkbox" id="profFallback"> <span>Auto-fallback to high-quota free model if daily limit is reached</span></div>
+        <div class="checkline"><input type="checkbox" id="profNutrition"> <span>Include daily calorie &amp; macro targets in generated workouts</span></div>
+        <div class="checkline"><input type="checkbox" id="profEmail"> <span>Email me a brief summary whenever the coach adjusts my calendar</span></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-keys" class="panel">
+      <div class="card">
+        <strong>1. API Keys (Stored Privately in Your Script Properties)</strong>
+        <p class="muted">Free Hevy users: just sync Hevy &rarr; Strava in the Hevy app and leave the Hevy key blank.</p>
+        <label>Google Gemini API Key (<a href="https://aistudio.google.com" target="_blank" style="color:var(--accent)">Get free key</a>)</label>
+        <input type="password" id="keyGemini" placeholder="AIzaSy...">
+        <div class="row">
+          <div><label>Strava Client ID (<a href="https://www.strava.com/settings/api" target="_blank" style="color:var(--accent)">Strava API</a>)</label><input type="text" id="keyStravaId" placeholder="e.g. 123456"></div>
+          <div><label>Strava Client Secret</label><input type="password" id="keyStravaSecret" placeholder="........"></div>
+        </div>
+        <label>Hevy Pro API Key (Optional &mdash; Free Hevy works automatically via Strava)</label>
+        <input type="password" id="keyHevy" placeholder="Optional UUID key">
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveKeys()">Save API Keys</button>
+          <button class="btn btn-danger" onclick="runAction('uiClearHevyKey', 'Removing Hevy key...')">Clear Hevy Key</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>2. Connect Strava Account (One-Time)</strong>
+        <p class="muted">Step 1: Click below to authorize Strava. When your browser hits a blank <code>localhost</code> error page, copy the entire URL from the address bar and paste it into Step 2.</p>
+        <button class="btn btn-secondary" onclick="openStravaOAuth()">1. Open Strava Authorize Page</button>
+        <label>Paste Redirected Localhost URL (or Code)</label>
+        <input type="text" id="stravaRedirectUrl" placeholder="http://localhost/exchange_token?state=&amp;code=...">
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="finishStravaConnect()">2. Connect Strava</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="muted">
+      Powered by Strava &middot; Private Google Apps Script instance (your keys, your data). Note: Gemini free-tier prompts containing workout summaries may be used by Google per Gemini API terms.
+    </footer>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let STATE = null;
+    window.onload = loadState;
+
+    function setBusy(busy) {
+      document.querySelectorAll('button').forEach(b => { b.disabled = busy; b.style.opacity = busy ? '0.6' : '1'; });
+    }
+
+    function loadState() {
+      google.script.run
+        .withSuccessHandler(renderState)
+        .withFailureHandler(err => showToast('Error: ' + err.message, true))
+        .getDashboardState();
+    }
+
+    function renderState(s) {
+      STATE = s;
+      document.getElementById('calNameSpan').textContent = s.calendarName;
+
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const tzMismatch = s.scriptTimeZone === 'Etc/UTC' || (browserTz && s.scriptTimeZone !== browserTz);
+      const tzWarn = document.getElementById('tzWarn');
+      tzWarn.style.display = tzMismatch ? 'block' : 'none';
+      tzWarn.innerHTML = `&#9888;&#65039; <strong>Time Zone Notice:</strong> Apps Script is set to <code>${escapeHtml(s.scriptTimeZone)}</code>${browserTz ? ` while your browser is <code>${escapeHtml(browserTz)}</code>` : ''}. Update <em>Project Settings &rarr; Time Zone</em> to match your local zone so workouts align to local midnight.`;
+
+      const needsSetup = !s.secretsSet.gemini || !s.secretsSet.stravaConnected;
+      const guide = document.getElementById('setupGuideBanner');
+      guide.style.display = needsSetup ? 'block' : 'none';
+      guide.innerHTML = '<strong>First-Time Setup:</strong> 1) Go to <em>API Connections</em> to save Gemini &amp; Strava keys &rarr; 2) Connect Strava &rarr; 3) Click <em>Verify Setup</em> &rarr; 4) Click <em>Generate 14-Day Plan</em> &amp; <em>Enable 10 PM Auto-Sync</em>.';
+
+      document.getElementById('statusBadges').innerHTML = [
+        `<span class="badge ok">&#128197; ${escapeHtml(s.calendarName)}</span>`,
+        `<span class="badge ${s.secretsSet.stravaConnected ? 'ok' : 'warn'}">Strava: ${s.secretsSet.stravaConnected ? 'Connected' : 'Setup Needed'}</span>`,
+        `<span class="badge ${s.secretsSet.gemini ? 'ok' : 'warn'}">AI: ${escapeHtml(s.profile.llmModel)}</span>`,
+        `<span class="badge ${s.triggerActive ? 'ok' : 'warn'}">Auto-Sync: ${s.triggerActive ? '10 PM ON' : 'OFF'}</span>`
+      ].join('');
+
+      document.getElementById('statPhase').textContent = s.seasonCtx.phase.replace(/_/g, ' ');
+      document.getElementById('statNextRace').textContent = s.seasonCtx.nextRace
+        ? `Next: ${s.seasonCtx.nextRace.name} (${s.seasonCtx.nextRace.daysAway}d away)`
+        : 'Add a race in "Season & Races"';
+      document.getElementById('statAcwr').textContent = s.metrics.acwr;
+      document.getElementById('statLoadDetail').textContent = `7d Load: ${s.metrics.acute7d} | 28d Avg: ${s.metrics.chronicAvg} (${s.metrics.daysTracked}d tracked)`;
+      document.getElementById('statMemory').textContent = s.coachMemory;
+
+      const list = document.getElementById('upcomingList');
+      list.innerHTML = !s.upcoming7Days.length
+        ? '<p class="muted">No upcoming events in the next 7 days. Click "Generate 14-Day Plan" above!</p>'
+        : s.upcoming7Days.map(e => {
+            const cls = e.intensity === 'HARD' ? 'hard' : (e.tier === 'RECOVERY' ? 'recovery' : '');
+            return `<div class="event-item ${cls}"><strong>${escapeHtml(e.date)}</strong> &mdash; ${escapeHtml(e.title)} ${e.locked ? '&#128274;' : ''}<div class="muted">${escapeHtml(e.preview)}</div></div>`;
+          }).join('');
+
+      renderRaces(s.races || []);
+
+      document.getElementById('profGoals').value = s.profile.goals;
+      document.getElementById('profSchedule').value = s.profile.schedulePrefs;
+      document.getElementById('profCalName').value = s.profile.calendarName;
+      document.getElementById('profMaxHR').value = s.profile.maxHR;
+      document.getElementById('profRestHR').value = s.profile.restingHR;
+      document.getElementById('profFTP').value = s.profile.ftpWatts;
+
+      const sel = document.getElementById('profModel');
+      const modelVal = s.profile.llmModel || 'auto';
+      if (![...sel.options].some(o => o.value === modelVal)) sel.add(new Option(modelVal, modelVal));
+      sel.value = modelVal;
+
+      document.getElementById('profFallback').checked = s.profile.autoModelFallback;
+      document.getElementById('profNutrition').checked = s.profile.includeNutrition;
+      document.getElementById('profEmail').checked = s.profile.notifyEmail;
+
+      document.getElementById('keyGemini').placeholder = s.secretsSet.gemini ? 'Saved \u2713 (enter new key to replace)' : 'AIzaSy...';
+      document.getElementById('keyStravaId').placeholder = s.secretsSet.stravaClient ? 'Saved \u2713 (enter to replace)' : 'e.g. 123456';
+      document.getElementById('keyHevy').placeholder = s.secretsSet.hevy ? 'Saved \u2713 (Hevy Pro active)' : 'Optional UUID key';
+    }
+
+    function renderRaces(races) {
+      const el = document.getElementById('racesList');
+      el.innerHTML = !races.length
+        ? '<p class="muted">No races added yet.</p>'
+        : races.map((r, idx) => `
+          <div class="race-row">
+            <div><strong>${escapeHtml(r.date)} &mdash; ${escapeHtml(r.name)}</strong><div class="muted">Type: ${escapeHtml(r.type)} &middot; Priority ${escapeHtml(r.priority)} &middot; ${escapeHtml(r.goal || '')}</div></div>
+            <button class="btn btn-danger" onclick="removeRace(${idx})">Remove</button>
+          </div>`).join('');
+    }
+
+    function addRace() {
+      const date = document.getElementById('raceDate').value;
+      const name = document.getElementById('raceName').value.trim();
+      if (!date || !name) return showToast('Enter both race date and name.', true);
+      const races = (STATE.races || []).slice();
+      races.push({
+        date, name,
+        type: document.getElementById('raceType').value,
+        priority: document.getElementById('racePriority').value,
+        goal: document.getElementById('raceGoal').value.trim()
+      });
+      setBusy(true);
+      showToast('Saving race & locking [RACE] on calendar...');
+      google.script.run
+        .withSuccessHandler(msg => { setBusy(false); showToast(msg); document.getElementById('raceName').value = ''; document.getElementById('raceGoal').value = ''; loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast(err.message, true); })
+        .uiSaveRaces(races, true, null);
+    }
+
+    function removeRace(idx) {
+      const races = (STATE.races || []).slice();
+      const removed = races.splice(idx, 1)[0];
+      setBusy(true);
+      google.script.run
+        .withSuccessHandler(msg => { setBusy(false); showToast(msg); loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast(err.message, true); })
+        .uiSaveRaces(races, false, removed);
+    }
+
+    function saveProfile() {
+      const payload = {
+        calendarName: document.getElementById('profCalName').value,
+        goals: document.getElementById('profGoals').value,
+        schedulePrefs: document.getElementById('profSchedule').value,
+        maxHR: document.getElementById('profMaxHR').value,
+        restingHR: document.getElementById('profRestHR').value,
+        ftpWatts: document.getElementById('profFTP').value,
+        llmModel: document.getElementById('profModel').value,
+        autoModelFallback: document.getElementById('profFallback').checked,
+        includeNutrition: document.getElementById('profNutrition').checked,
+        notifyEmail: document.getElementById('profEmail').checked
+      };
+      setBusy(true);
+      google.script.run
+        .withSuccessHandler(msg => { setBusy(false); showToast(msg); loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast(err.message, true); })
+        .uiSaveProfile(payload);
+    }
+
+    function saveKeys() {
+      const keys = {
+        geminiKey: document.getElementById('keyGemini').value,
+        stravaClientId: document.getElementById('keyStravaId').value,
+        stravaClientSecret: document.getElementById('keyStravaSecret').value,
+        hevyKey: document.getElementById('keyHevy').value
+      };
+      setBusy(true);
+      google.script.run
+        .withSuccessHandler(msg => { setBusy(false); showToast(msg); ['keyGemini','keyStravaId','keyStravaSecret','keyHevy'].forEach(id => document.getElementById(id).value = ''); loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast(err.message, true); })
+        .uiSaveApiKeys(keys);
+    }
+
+    function openStravaOAuth() {
+      google.script.run
+        .withSuccessHandler(url => window.open(url, '_blank'))
+        .withFailureHandler(err => showToast(err.message, true))
+        .uiGetStravaOAuthLink();
+    }
+
+    function finishStravaConnect() {
+      setBusy(true);
+      google.script.run
+        .withSuccessHandler(msg => { setBusy(false); showToast(msg); document.getElementById('stravaRedirectUrl').value = ''; loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast(err.message, true); })
+        .uiConnectStrava(document.getElementById('stravaRedirectUrl').value);
+    }
+
+    function runAction(fnName, startMsg) {
+      setBusy(true);
+      showToast(startMsg);
+      google.script.run
+        .withSuccessHandler(res => { setBusy(false); showToast(typeof res === 'string' ? res : (res.message || JSON.stringify(res))); loadState(); })
+        .withFailureHandler(err => { setBusy(false); showToast('Error: ' + err.message, true); })
+        [fnName]();
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function showToast(msg, isErr) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = isErr ? '#dc2626' : '#0284c7';
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 6000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+  </script>
+</body>
+</html>
