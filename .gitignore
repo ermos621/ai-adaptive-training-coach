@@ -2,17 +2,28 @@
 .clasprc.json
 .clasp.json
 
-# Local backups and helper scripts
+# Local backups and helper scripts (never commit bootstrap generators)
 src_backup_*/
 apply-fixes.ps1
+testing.ps1
+
+# Nested harness copy (local only)
+Harness test/
 
 # Secrets & logs
 .env
+.env.*
 *.log
+
+# Node / tooling artefacts
+node_modules/
+npm-debug.log*
+coverage/
 
 # OS / Editor files
 .DS_Store
 Thumbs.db
 .vscode/
-# Nested harness copy (local only)
-Harness test/
+.idea/
+*.bak
+*.tmp

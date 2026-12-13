@@ -1,5 +1,11 @@
+/**
+ * 99_Tests.gs — built-in self-tests. Run from the editor (runSelfTests) or from the
+ * web app ("Run Self-Tests"). The Node harness (tests/run-tests.js) exercises these too.
+ */
+
 function runSelfTests() {
   const assert = (cond, msg) => { if (!cond) throw new Error('TEST FAILED: ' + msg); };
+  const tz = Session.getScriptTimeZone();
   const mockEv = (title, desc) => {
     const s = new Date(2027, 10, 19, 7, 0, 0);
     return {
@@ -8,11 +14,59 @@ function runSelfTests() {
     };
   };
 
+  // Fake calendar used by the calendar-repo tests.
+  function makeCalendar(name) {
+    let seq = 1;
+    const events = [];
+    const make = (title, start, end, opts) => {
+      let id = 'ev_' + (seq++);
+      let _title = title;
+      let _desc = (opts && opts.description) || '';
+      let _start = new Date(start.getTime());
+      let _end = new Date(end.getTime());
+      const tags = {};
+      const ev = {
+        getId: () => id,
+        getTitle: () => _title,
+        setTitle: t => { _title = t; },
+        getDescription: () => _desc,
+        setDescription: d => { _desc = d; },
+        getStartTime: () => new Date(_start.getTime()),
+        getEndTime: () => new Date(_end.getTime()),
+        setTime: (s, e) => { _start = new Date(s.getTime()); _end = new Date(e.getTime()); },
+        deleteEvent: () => { const i = events.indexOf(ev); if (i >= 0) events.splice(i, 1); },
+        getTag: k => (tags[k] === undefined ? null : tags[k]),
+        setTag: (k, v) => { tags[k] = String(v); },
+        isRecurringEvent: () => false
+      };
+      return ev;
+    };
+    return {
+      getName: () => name,
+      getEvents: (start, end) => events.filter(e => e.getStartTime() < end && e.getEndTime() > start),
+      createEvent: (title, start, end, opts) => {
+        const ev = make(title, start, end, opts);
+        events.push(ev);
+        return ev;
+      },
+      getEventById: id => events.filter(e => e.getId() === id)[0] || null,
+      _all: () => events
+    };
+  }
+
+  const dayStr = offset => DateUtil.shift(DateUtil.format(new Date(), tz), offset);
+  const atHour = (offset, hour) => {
+    const [y, m, d] = dayStr(offset).split('-').map(Number);
+    return new Date(y, m - 1, d, hour, 0, 0);
+  };
+
   // 1. Year rollover & Leap Year date math
   assert(DateUtil.shift('2026-12-31', 1) === '2027-01-01', 'New Year rollover failed');
   assert(DateUtil.shift('2028-02-28', 1) === '2028-02-29', 'Leap year 2028 failed');
   assert(DateUtil.shift('2028-02-29', 1) === '2028-03-01', 'Leap day -> March failed');
   assert(DateUtil.diffDays('2027-01-01', '2027-01-11') === 10, 'diffDays failed');
+  // 19 Nov 2027 is GMT, so 13:00 UTC is 13:00 in Europe/London.
+  assert(DateUtil.hourInTz(new Date(Date.UTC(2027, 10, 19, 13, 0, 0)), 'Europe/London') === 13, 'hourInTz failed');
 
   // 2. Hybrid Event Parser & [LOCKED] (no personal GF Run artifact: BUG-20)
   const sampleTitle = '\uD83D\uDFE6 W6 HM Build: [LOCKED] Slow Jog & Upper B Gym';
@@ -79,7 +133,8 @@ function runSelfTests() {
       setDescription: d => { capturedDesc = d; },
       setTag: (k, v) => { capturedTag = v; },
       setTime: () => {},
-      deleteEvent: () => {}
+      deleteEvent: () => {},
+      isRecurringEvent: () => false
     })
   };
   const origTempo = {
@@ -164,6 +219,60 @@ function runSelfTests() {
   assert(parsedHevy.totalReps === 221, `Expected 221 reps, got ${parsedHevy.totalReps}`);
   assert(parsedHevy.volumeKg === 3017, `Expected 3017 kg, got ${parsedHevy.volumeKg}`);
   assert(parsedHevy.avgRpe === 8, `Expected avgRpe 8, got ${parsedHevy.avgRpe}`);
+
+  // 12. Metadata ownership: personal events must never look coach-managed (BUG-01)
+  const personalCal = makeCalendar('Training');
+  const personalEv = personalCal.createEvent('Dentist appointment', atHour(1, 9), atHour(1, 10), { description: 'Bring insurance card' });
+  const personalParsed = Coach.parseEvents([personalEv], tz)[0];
+  assert(personalParsed.hasAppMeta === false, 'BUG-01 personal event misidentified as coach-managed');
+  assert(!personalParsed.meta.managed, 'BUG-01 personal event gained managed=true');
+
+  const managedEv = personalCal.createEvent('Easy 5km', atHour(2, 7), atHour(2, 8), { description: 'Z2' });
+  managedEv.setTag(Config.DEFAULTS.META_TAG_KEY, JSON.stringify({ managed: true, locked: false, tier: 'SUPPORT', intensity: 'EASY', isRest: false, sport: 'Run', targetKm: 5, targetMin: 30, hasGym: false, gymMin: 0 }));
+  assert(Coach.parseEvents([managedEv], tz)[0].hasAppMeta === true, 'BUG-01 tagged event not recognised as coach-managed');
+
+  // 13. BUG-01: clearUnlockedFuture must keep personal and locked events
+  const clearCal = makeCalendar('Training');
+  const keepPersonal = clearCal.createEvent('Dentist appointment', atHour(1, 9), atHour(1, 10), { description: 'Bring card' });
+  const keepLocked = clearCal.createEvent('[RACE] City Half', atHour(3, 8), atHour(3, 10), { description: 'Priority A' });
+  keepLocked.setTag(Config.DEFAULTS.META_TAG_KEY, JSON.stringify({ managed: true, locked: true, tier: 'KEY', intensity: 'HARD', isRest: false, sport: 'Run' }));
+  const dropManaged = clearCal.createEvent('Easy 6km', atHour(5, 7), atHour(5, 8), { description: 'Z2 easy' });
+  dropManaged.setTag(Config.DEFAULTS.META_TAG_KEY, JSON.stringify({ managed: true, locked: false, tier: 'SUPPORT', intensity: 'EASY', isRest: false, sport: 'Run', targetKm: 6, targetMin: 40, hasGym: false, gymMin: 0 }));
+
+  const removedCount = CalendarRepo.clearUnlockedFuture(clearCal, tz);
+  assert(removedCount === 1, `clearUnlockedFuture removed ${removedCount} events, expected 1`);
+  assert(clearCal._all().indexOf(keepPersonal) !== -1, 'BUG-01 personal event was deleted by Clear Unlocked Plan');
+  assert(clearCal._all().indexOf(keepLocked) !== -1, 'BUG-01 locked event was deleted by Clear Unlocked Plan');
+  assert(clearCal._all().indexOf(dropManaged) === -1, 'BUG-01 unlocked coach event was not cleared');
+
+  // 14. New events store metadata in the tag and keep descriptions clean (BUG-02)
+  const writeCal = makeCalendar('Training');
+  const writeRes = CalendarRepo.writeGeneratedDays(writeCal, [{
+    date: dayStr(7), title: 'Tempo 8km', startHour: 7, durationMin: 55, sport: 'Run',
+    tier: 'KEY', intensity: 'HARD', targetKm: 8, description: 'Warm-up then tempo'
+  }]);
+  assert(writeRes.created === 1, 'writeGeneratedDays did not create the event');
+  const written = writeCal._all()[0];
+  const writtenTag = written.getTag(Config.DEFAULTS.META_TAG_KEY);
+  assert(!!writtenTag, 'BUG-02 writeGeneratedDays did not set the coach_meta tag');
+  assert(JSON.parse(writtenTag).managed === true, 'BUG-02 generated event missing managed=true');
+  assert(written.getDescription().indexOf(Config.DEFAULTS.META_DELIMITER) === -1, 'BUG-02 metadata leaked into the description');
+  const repeat = CalendarRepo.writeGeneratedDays(writeCal, [{
+    date: dayStr(7), title: 'Tempo 8km', startHour: 7, durationMin: 55, sport: 'Run',
+    tier: 'KEY', intensity: 'HARD', targetKm: 8, description: 'Warm-up then tempo'
+  }]);
+  assert(repeat.skipped === 1 && repeat.created === 0, 'writeGeneratedDays did not skip an existing day');
+
+  // 15. Legacy description metadata is migrated into tags
+  const legacyCal = makeCalendar('Training');
+  const legacyEv = legacyCal.createEvent('Easy 5km', atHour(9, 7), atHour(9, 8), {
+    description: 'Z2 easy\n\n' + Config.DEFAULTS.META_DELIMITER + '\n' + JSON.stringify({ managed: true, locked: false, isRest: false, sport: 'Run' })
+  });
+  const legacyProps = { getProperty: () => null, setProperty: () => {}, deleteProperty: () => {} };
+  const migrated = CalendarRepo.ensureMetaMigrated(legacyCal, legacyProps, tz);
+  assert(migrated === 1, 'ensureMetaMigrated did not migrate the legacy event');
+  assert(!!legacyEv.getTag(Config.DEFAULTS.META_TAG_KEY), 'ensureMetaMigrated did not write the tag');
+  assert(legacyEv.getDescription().indexOf(Config.DEFAULTS.META_DELIMITER) === -1, 'ensureMetaMigrated left the delimiter in the description');
 
   Logger.log('ALL SELF-TESTS PASSED!');
 }

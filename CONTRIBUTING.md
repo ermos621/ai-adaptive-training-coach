@@ -1,6 +1,51 @@
-# Contributing & Beta Testing
+# Contributing
 
-1. **Run unit tests first:** Copy your changes to Apps Script and run `runSelfTests()` (`src/99_Tests.gs`). All assertions must pass.
-2. **Adding a new wearable/app (e.g., Oura, Whoop, Garmin):** Implement `{ name, isEnabled, fetchActivities, fetchReadiness?, healthCheck }` in `src/02_Providers.gs` and register it in `REGISTRY`.
-3. **Adding a new coaching trigger:** Append a rule function returning `string | null` to `GATEKEEPER_RULES` in `src/03_CoachEngine.gs`.
-4. **Security:** Never commit API keys, tokens, or `.clasp.json`.
+## Before you start
+- Read [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) and [`SECURITY.md`](SECURITY.md).
+- Never commit credentials, `.clasp.json`, `.clasprc.json`, `.env` files or logs.
+- This is a Google Apps Script V8 project: plain JavaScript, no build step, no npm dependencies.
+
+## Running the tests
+```bash
+node tests/run-tests.js
+```
+The harness loads every `src/*.gs` file into a VM sandbox with mocked GAS services and runs
+12 suites: the built-in `runSelfTests()`, the 0-token gatekeeper path, the AI patch path,
+provider dedupe, dashboard serialisation, calendar-ownership safety, run telemetry, the
+owner guard, model fallback, manifest integrity, and the time-zone boundary.
+
+The harness pins its own time zone to `Europe/London` (the manifest time zone) because Apps
+Script evaluates dates in the script time zone. Do not remove that pin without replacing every
+date fixture with explicit UTC instants.
+
+CI runs the same command on Node 20 for several host time zones. Keep the suite green.
+
+## Making a change
+1. Branch from `main` (`fix/…`, `feat/…`).
+2. Keep the layering: `00_Core` (primitives) → `01_SetupAndAuth` → `02_Providers` →
+   `03_CoachEngine` (pure coaching logic) → `04_AIRouter` → `05_CalendarRepo` (calendar writes)
+   → `06_Main` (orchestration) → `07_WebApp` (UI endpoints) → `Index.html`.
+3. All calendar writes go through `CalendarRepo`; all metadata goes through `writeMeta_` and the
+   `coach_meta` tag. Never reintroduce a second metadata format.
+4. Every new `ui*` endpoint must start with `Auth.assertOwner()`.
+5. Add a test for anything you fix. A bug that reached `main` gets a regression test named after
+   the failure mode.
+6. Update `CHANGELOG.md` under an `## [Unreleased]` heading.
+
+## Adding a provider (Oura, Whoop, Garmin…)
+Implement `{ name, isEnabled, fetchActivities, healthCheck }` (optionally
+`fetchReadiness(dateStr, ctx)`) in `src/02_Providers.gs` and register it in `REGISTRY`.
+Readiness signals are only sent to the model when a provider actually returns data.
+
+## Adding a coaching rule
+Append a `(ctx) => string | null` function to `GATEKEEPER_RULES` in `src/03_CoachEngine.gs`.
+Rules must be deterministic and must not throw when data is missing — the gatekeeper runs on
+every daily execution.
+
+## Review checklist
+- [ ] `node tests/run-tests.js` passes locally
+- [ ] No secrets or `.clasp.json` staged (`git status --ignored`)
+- [ ] New server endpoints call `Auth.assertOwner()`
+- [ ] New calendar writes set the `coach_meta` tag and clamp text length
+- [ ] `CHANGELOG.md` updated
+- [ ] User-facing changes reflected in `README.md` / `docs/USER_GUIDE.md`

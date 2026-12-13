@@ -88,18 +88,44 @@ const Coach = (() => {
     };
   }
 
+  function clampText(value, maxLen) {
+    return String(value === null || value === undefined ? '' : value).trim().slice(0, maxLen);
+  }
+
+  function clampTitle(value) {
+    return clampText(value, Config.DEFAULTS.MAX_TITLE_LEN);
+  }
+
+  function clampDesc(value) {
+    return clampText(value, Config.DEFAULTS.MAX_DESC_LEN);
+  }
+
+  function clampInt(value, min, max, fallback) {
+    const n = parseInt(value, 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  /**
+   * Parses calendar events into the coach's internal shape.
+   * `hasAppMeta` is true only when the event actually carries coach metadata
+   * (a `coach_meta` tag, or the legacy description delimiter) — personal events
+   * typed by the user must stay untouched by destructive coach operations.
+   */
   function parseEvents(events, tz) {
     return events
       .filter(e => !/\[NOTE\]|\[IGNORE\]/i.test(e.getTitle()))
       .map(e => {
-        const tagMeta = (typeof e.getTag === 'function') ? e.getTag('coach_meta') : null;
-        const meta = extractMeta(e.getTitle(), e.getDescription() || '', tagMeta);
+        const desc = e.getDescription() || '';
+        const tagMeta = (typeof e.getTag === 'function') ? e.getTag(Config.DEFAULTS.META_TAG_KEY) : null;
+        const hasAppMeta = !!tagMeta || desc.indexOf(Config.DEFAULTS.META_DELIMITER) !== -1;
+        const meta = extractMeta(e.getTitle(), desc, tagMeta);
         return {
           id: e.getId(), date: DateUtil.format(e.getStartTime(), tz),
           startTime: e.getStartTime(), endTime: e.getEndTime(),
-          title: e.getTitle(), desc: e.getDescription() || '',
+          title: e.getTitle(), desc,
           meta,
-          hasTagMeta: !!tagMeta || !!meta
+          hasAppMeta
         };
       });
   }
@@ -371,6 +397,15 @@ const Coach = (() => {
         seenDates[d.date] = true;
 
         const copy = Object.assign({}, d);
+        copy.title = clampTitle(copy.title) || 'Training session';
+        copy.description = clampDesc(copy.description);
+        copy.startHour = clampInt(copy.startHour, 0, 23, Config.DEFAULTS.DEFAULT_START_HOUR);
+        copy.durationMin = clampInt(copy.durationMin, 5, 300, 45);
+        if (copy.gymMin !== undefined) copy.gymMin = clampInt(copy.gymMin, 0, 240, 0);
+        if (copy.targetKm !== undefined && copy.targetKm !== null) {
+          const km = parseFloat(copy.targetKm);
+          copy.targetKm = Number.isFinite(km) ? Math.min(100, Math.max(0, +km.toFixed(2))) : 0;
+        }
         if (copy.sport === 'Rest') {
           copy.intensity = 'EASY';
           copy.tier = 'RECOVERY';
@@ -403,6 +438,9 @@ const Coach = (() => {
     getSeasonContext,
     evaluateGatekeeper,
     validatePatches,
-    validateGeneratedPlan
+    validateGeneratedPlan,
+    clampTitle,
+    clampDesc,
+    clampInt
   };
 })();

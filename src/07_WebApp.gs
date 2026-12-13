@@ -1,4 +1,23 @@
+/**
+ * 07_WebApp.gs — web app entry point and UI action endpoints.
+ *
+ * Every endpoint calls Auth.assertOwner() first: the deployment is meant to be
+ * "Execute as: Me / Only myself", and this fails closed if it is ever widened.
+ */
+
 function doGet() {
+  if (!Auth.isOwner()) {
+    return HtmlService.createHtmlOutput(
+      '<!DOCTYPE html><html lang="en"><head><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>Not authorised</title><style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;'
+      + 'display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}'
+      + '.card{max-width:520px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:24px}'
+      + 'code{background:#0f172a;padding:2px 6px;border-radius:4px}</style></head><body><div class="card">'
+      + '<h1>Not authorised</h1><p>This coach is private to the Google account that deployed it.</p>'
+      + '<p>If this is your app, redeploy with <code>Execute as: Me</code> and <code>Who has access: Only myself</code>.</p>'
+      + '</div></body></html>'
+    ).setTitle('Not authorised');
+  }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('AI Adaptive Training Coach')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -14,27 +33,70 @@ function safeJsonArray(raw) {
   }
 }
 
+function intInRange_(raw, fallback, limits, label) {
+  if (raw === '' || raw === null || raw === undefined) return fallback;
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n)) throw new Error(label + ' must be a number.');
+  if (n < limits[0] || n > limits[1]) {
+    throw new Error(`${label} must be between ${limits[0]} and ${limits[1]}.`);
+  }
+  return n;
+}
+
+function cleanText_(value, maxLen, label) {
+  const s = String(value === undefined || value === null ? '' : value).trim();
+  if (s.length > maxLen) throw new Error(`${label} must be at most ${maxLen} characters.`);
+  return s;
+}
+
+function validSecret_(value, label, minLen) {
+  const s = String(value === undefined || value === null ? '' : value).trim();
+  if (!s) return '';
+  if (/\s/.test(s)) throw new Error(label + ' must not contain spaces or line breaks.');
+  if (s.length < minLen || s.length > 300) throw new Error(label + ' looks invalid (unexpected length).');
+  return s;
+}
+
+function lastRunFromProps_(props) {
+  const at = props.getProperty('LAST_RUN_AT');
+  if (!at) return null;
+  return {
+    at: at,
+    status: props.getProperty('LAST_RUN_STATUS') || 'UNKNOWN',
+    detail: props.getProperty('LAST_RUN_DETAIL') || '',
+    tokens: parseInt(props.getProperty('LAST_RUN_TOKENS') || '0', 10) || 0,
+    durationMs: parseInt(props.getProperty('LAST_RUN_DURATION_MS') || '0', 10) || 0
+  };
+}
+
 function getDashboardState() {
+  Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
   Migrations.runIfNeeded(props);
   const cfg = Config.get();
   const tz = Session.getScriptTimeZone();
   const todayStr = DateUtil.format(new Date(), tz);
+  const triggerActive = triggerInstalled_();
 
   let cal = null, upcoming = [];
   try {
     cal = ensureTrainingCalendar_();
+    try { CalendarRepo.ensureMetaMigrated(cal, props, tz); } catch (e) { Logger.log('Meta migration warning: ' + e.message); }
     const [y, m, d] = todayStr.split('-').map(Number);
     const start = new Date(y, m - 1, d, 0, 0, 0);
     const endStr = DateUtil.shift(todayStr, 7);
     const [ey, em, ed] = endStr.split('-').map(Number);
     const end = new Date(ey, em - 1, ed, 0, 0, 0);
 
-      upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
-        date: e.date, title: e.title, tier: e.meta ? e.meta.tier : 'UNKNOWN',
-        intensity: e.meta ? e.meta.intensity : 'UNKNOWN', locked: !!(e.meta && e.meta.locked),
-        preview: e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 140)
-      }));
+    upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
+      date: e.date,
+      title: e.title,
+      tier: e.meta ? e.meta.tier : 'UNKNOWN',
+      intensity: e.meta ? e.meta.intensity : 'UNKNOWN',
+      locked: !!(e.meta && e.meta.locked),
+      managed: !!(e.meta && e.meta.managed) || !!e.hasAppMeta,
+      preview: e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 140)
+    }));
   } catch (e) {
     Logger.log('Calendar load warning: ' + e.message);
   }
@@ -48,21 +110,37 @@ function getDashboardState() {
   }
   const metrics = Coach.computeACWRFromHistory(history, todayStr);
 
+  const secretsSet = {
+    gemini: !!props.getProperty('GEMINI_API_KEY'),
+    stravaClient: !!props.getProperty('STRAVA_CLIENT_ID') && !!props.getProperty('STRAVA_CLIENT_SECRET'),
+    stravaConnected: !!props.getProperty('STRAVA_REFRESH_TOKEN'),
+    hevy: !!props.getProperty('HEVY_API_KEY')
+  };
+  const tzStatus = timezoneStatus_();
+
   return {
+    appVersion: APP_VERSION,
+    schemaVersion: parseInt(props.getProperty('SCHEMA_VERSION') || '0', 10) || 0,
     todayStr, scriptTimeZone: tz,
+    timeZoneOk: tzStatus.ok,
     calendarName: cal ? cal.getName() : cfg.calendarName,
-    triggerActive: ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runDailyCoach'),
-    secretsSet: {
-      gemini: !!props.getProperty('GEMINI_API_KEY'),
-      stravaClient: !!props.getProperty('STRAVA_CLIENT_ID') && !!props.getProperty('STRAVA_CLIENT_SECRET'),
-      stravaConnected: !!props.getProperty('STRAVA_REFRESH_TOKEN'),
-      hevy: !!props.getProperty('HEVY_API_KEY')
-    },
+    triggerActive: triggerActive,
+    triggerInstalledAt: props.getProperty('TRIGGER_INSTALLED_AT') || null,
+    lastRun: lastRunFromProps_(props),
+    setupComplete: secretsSet.gemini && secretsSet.stravaClient && secretsSet.stravaConnected && triggerActive,
+    secretsSet: secretsSet,
     profile: {
       calendarName: cfg.calendarName, goals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
       maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
       llmModel: cfg.llmModel, autoModelFallback: cfg.autoModelFallback,
       includeNutrition: cfg.includeNutrition, notifyEmail: cfg.notifyEmail
+    },
+    limits: {
+      maxHR: Config.DEFAULTS.PROFILE_LIMITS.maxHR,
+      restingHR: Config.DEFAULTS.PROFILE_LIMITS.restingHR,
+      ftpWatts: Config.DEFAULTS.PROFILE_LIMITS.ftpWatts,
+      raceTypes: Config.DEFAULTS.RACE_TYPES,
+      racePriorities: Config.DEFAULTS.RACE_PRIORITIES
     },
     races: safeJsonArray(props.getProperty('SEASON_RACES')),
     seasonCtx: Coach.getSeasonContext(props, todayStr),
@@ -78,72 +156,131 @@ function getDashboardState() {
 }
 
 function uiSaveApiKeys(keys) {
+  Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
-  if (keys.geminiKey && keys.geminiKey.trim()) props.setProperty('GEMINI_API_KEY', keys.geminiKey.trim());
-  if (keys.stravaClientId && keys.stravaClientId.trim()) props.setProperty('STRAVA_CLIENT_ID', keys.stravaClientId.trim());
-  if (keys.stravaClientSecret && keys.stravaClientSecret.trim()) props.setProperty('STRAVA_CLIENT_SECRET', keys.stravaClientSecret.trim());
-  if (keys.hevyKey && keys.hevyKey.trim()) props.setProperty('HEVY_API_KEY', keys.hevyKey.trim());
-  return 'API keys saved securely.';
+  const payload = keys || {};
+
+  const gemini = validSecret_(payload.geminiKey, 'Gemini API key', 20);
+  const stravaId = String(payload.stravaClientId || '').trim();
+  const stravaSecret = validSecret_(payload.stravaClientSecret, 'Strava client secret', 10);
+  const hevy = validSecret_(payload.hevyKey, 'Hevy API key', 8);
+
+  if (gemini) props.setProperty('GEMINI_API_KEY', gemini);
+  if (stravaId) {
+    if (!/^\d{2,12}$/.test(stravaId)) throw new Error('Strava client ID must be numeric (e.g. 123456).');
+    props.setProperty('STRAVA_CLIENT_ID', stravaId);
+  }
+  if (stravaSecret) props.setProperty('STRAVA_CLIENT_SECRET', stravaSecret);
+  if (hevy) props.setProperty('HEVY_API_KEY', hevy);
+  return 'API keys saved to your private script properties.';
 }
 
 function uiClearHevyKey() {
+  Auth.assertOwner();
   PropertiesService.getScriptProperties().deleteProperty('HEVY_API_KEY');
   return 'Hevy API key removed (Free Hevy via Strava mode active).';
 }
 
 function uiClearGeminiKey() {
+  Auth.assertOwner();
   PropertiesService.getScriptProperties().deleteProperty('GEMINI_API_KEY');
   return 'Gemini API key removed.';
 }
 
 function uiClearStrava() {
+  Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
   props.deleteProperty('STRAVA_CLIENT_ID');
   props.deleteProperty('STRAVA_CLIENT_SECRET');
   props.deleteProperty('STRAVA_REFRESH_TOKEN');
+  props.deleteProperty('STRAVA_SCOPE');
+  props.deleteProperty('STRAVA_CONNECTED_AT');
+  props.deleteProperty('STRAVA_OAUTH_STATE');
+  Providers.resetStravaTokenCache(props);
   return 'Strava connection removed (client id, secret and refresh token deleted).';
 }
 
 function uiSaveProfile(p) {
+  Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
+  const payload = p || {};
   const prevCalName = Config.get().calendarName;
-  const nextCalName = (p.calendarName || 'Training').trim();
-  if (nextCalName !== prevCalName) {
-    props.deleteProperty('TRAINING_CALENDAR_ID');
-  }
+  const nextCalName = cleanText_(payload.calendarName || 'Training', 80, 'Calendar name') || 'Training';
+
+  const maxHR = intInRange_(payload.maxHR, 185, Config.DEFAULTS.PROFILE_LIMITS.maxHR, 'Max HR');
+  const restingHR = intInRange_(payload.restingHR, 55, Config.DEFAULTS.PROFILE_LIMITS.restingHR, 'Resting HR');
+  if (restingHR >= maxHR) throw new Error('Resting HR must be lower than Max HR.');
+  const ftpWatts = intInRange_(payload.ftpWatts, 0, Config.DEFAULTS.PROFILE_LIMITS.ftpWatts, 'FTP watts');
+  const goals = cleanText_(payload.goals, 500, 'Goals');
+  const schedulePrefs = cleanText_(payload.schedulePrefs, 500, 'Schedule preferences');
+
+  if (nextCalName !== prevCalName) props.deleteProperty('TRAINING_CALENDAR_ID');
 
   props.setProperty('CALENDAR_NAME', nextCalName);
-  props.setProperty('USER_GOALS', (p.goals || '').trim());
-  props.setProperty('SCHEDULE_PREFS', (p.schedulePrefs || '').trim());
-  props.setProperty('USER_MAX_HR', String(parseInt(p.maxHR, 10) || 185));
-  props.setProperty('USER_RESTING_HR', String(parseInt(p.restingHR, 10) || 55));
-  props.setProperty('USER_FTP_WATTS', String(parseInt(p.ftpWatts, 10) || 0));
-  props.setProperty('LLM_MODEL', p.llmModel || 'auto');
-  props.setProperty('AUTO_MODEL_FALLBACK', String(!!p.autoModelFallback));
-  props.setProperty('INCLUDE_NUTRITION', String(!!p.includeNutrition));
-  props.setProperty('NOTIFY_EMAIL_ON_EDIT', String(!!p.notifyEmail));
+  props.setProperty('USER_GOALS', goals);
+  props.setProperty('SCHEDULE_PREFS', schedulePrefs);
+  props.setProperty('USER_MAX_HR', String(maxHR));
+  props.setProperty('USER_RESTING_HR', String(restingHR));
+  props.setProperty('USER_FTP_WATTS', String(ftpWatts));
+  props.setProperty('LLM_MODEL', cleanText_(payload.llmModel || 'auto', 80, 'AI model') || 'auto');
+  props.setProperty('AUTO_MODEL_FALLBACK', String(!!payload.autoModelFallback));
+  props.setProperty('INCLUDE_NUTRITION', String(!!payload.includeNutrition));
+  props.setProperty('NOTIFY_EMAIL_ON_EDIT', String(!!payload.notifyEmail));
   return 'Athlete profile & AI preferences saved.';
 }
 
-function uiGetStravaOAuthLink() { return getStravaAuthUrl(); }
+function uiGetStravaOAuthLink() {
+  Auth.assertOwner();
+  return getStravaAuthUrl();
+}
+
+function parseOAuthInput_(input) {
+  const raw = String(input === undefined || input === null ? '' : input).trim();
+  const codeMatch = raw.match(/[?&]code=([^&\s]+)/);
+  const stateMatch = raw.match(/[?&]state=([^&\s]+)/);
+  return {
+    code: codeMatch ? decodeURIComponent(codeMatch[1]) : raw,
+    state: stateMatch ? decodeURIComponent(stateMatch[1]) : ''
+  };
+}
 
 function uiConnectStrava(redirectUrlOrCode) {
-  if (!redirectUrlOrCode || !redirectUrlOrCode.trim()) throw new Error('Paste the redirected URL or code.');
-  let code = redirectUrlOrCode.trim();
-  const match = code.match(/[?&]code=([^&]+)/);
-  if (match) code = decodeURIComponent(match[1]);
-  exchangeStravaCode(code);
-  return 'Strava connected! Refresh token saved.';
+  Auth.assertOwner();
+  if (!redirectUrlOrCode || !String(redirectUrlOrCode).trim()) {
+    throw new Error('Paste the redirected localhost URL (or the raw code).');
+  }
+  const parsed = parseOAuthInput_(redirectUrlOrCode);
+  if (!parsed.code) throw new Error('No authorization code found in that URL.');
+  exchangeStravaCode(parsed.code, parsed.state);
+  return 'Strava connected. Refresh token saved.';
 }
 
 function uiSaveRaces(races, syncCalendar, removedRace) {
+  Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
-  const clean = (races || []).filter(r => r.date && r.name && /^\d{4}-\d{2}-\d{2}$/.test(r.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const input = Array.isArray(races) ? races.slice(0, 50) : [];
+
+  const clean = input
+    .map(r => {
+      const raw = r || {};
+      const type = Config.DEFAULTS.RACE_TYPES.indexOf(raw.type) !== -1 ? raw.type : '10K';
+      const priority = Config.DEFAULTS.RACE_PRIORITIES.indexOf(raw.priority) !== -1 ? raw.priority : 'B';
+      return {
+        date: String(raw.date || ''),
+        name: Coach.clampTitle(raw.name),
+        type: type,
+        priority: priority,
+        goal: String(raw.goal || '').slice(0, 300)
+      };
+    })
+    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.name)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   props.setProperty('SEASON_RACES', JSON.stringify(clean));
   const cal = ensureTrainingCalendar_();
 
   if (removedRace && removedRace.date && removedRace.name) {
-    const [y, m, d] = removedRace.date.split('-').map(Number);
+    const [y, m, d] = String(removedRace.date).split('-').map(Number);
     cal.getEvents(new Date(y, m - 1, d, 0, 0, 0), new Date(y, m - 1, d, 23, 59, 59)).forEach(ev => {
       if (ev.getTitle() === `[RACE] ${removedRace.name}`) ev.deleteEvent();
     });
@@ -156,9 +293,11 @@ function uiSaveRaces(races, syncCalendar, removedRace) {
       if (!existing.some(ev => ev.getTitle().includes(r.name) || /\[RACE\]/i.test(ev.getTitle()))) {
         const start = new Date(y, m - 1, d, 8, 0, 0);
         const meta = { isRest: false, sport: 'Run', tier: 'KEY', intensity: 'HARD', locked: true, managed: true };
-        cal.createEvent(`[RACE] ${r.name}`, start, new Date(start.getTime() + 7200000), {
-          description: `Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}\n\n${Config.DEFAULTS.META_DELIMITER}\n${JSON.stringify(meta)}`
+        const calEv = cal.createEvent(`[RACE] ${r.name}`, start, new Date(start.getTime() + 7200000), {
+          description: `Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}`
         });
+        if (typeof calEv.setTag === 'function') calEv.setTag(Config.DEFAULTS.META_TAG_KEY, JSON.stringify(meta));
+        else calEv.setDescription(`Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}\n\n${Config.DEFAULTS.META_DELIMITER}\n${JSON.stringify(meta)}`);
       }
     });
   }
@@ -166,18 +305,51 @@ function uiSaveRaces(races, syncCalendar, removedRace) {
 }
 
 function uiVerifySetup() {
-  verifySetup();
-  const models = AIRouter.resolveCandidateModels(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY'), Config.get());
-  return `All checks passed! Active AI models: ${models.join(' \u2192 ')}`;
+  Auth.assertOwner();
+  const result = verifySetup();
+  const tzNote = result.timeZone.ok ? '' : ` (warning: project time zone is ${result.timeZone.timeZone} — set it to your local zone)`;
+  return `All checks passed${tzNote}. Active AI models: ${result.models.join(' \u2192 ')}`;
 }
+
 function uiSetupInitialPlan() {
+  Auth.assertOwner();
   const res = setupInitialPlan();
   return `Generated ${res.created} workout(s) (${res.skipped} existing day(s) kept).`;
 }
+
 function uiClearUnlockedFuturePlan() {
+  Auth.assertOwner();
   const removed = CalendarRepo.clearUnlockedFuture(ensureTrainingCalendar_(), Session.getScriptTimeZone());
-  return `Cleared ${removed} unlocked managed event(s). [RACE], [LOCKED] & personal events kept.`;
+  return `Cleared ${removed} unlocked coach event(s). Personal events, [RACE] and [LOCKED] events were kept.`;
 }
-function uiRunDailyCoach() { return runDailyCoach(); }
-function uiInstallTrigger() { installDailyTrigger(); return 'Nightly 10:00 PM auto-sync enabled.'; }
-function uiRunSelfTests() { runSelfTests(); return 'All built-in unit self-tests passed!'; }
+
+function uiRunDailyCoach() {
+  Auth.assertOwner();
+  return runDailyCoach();
+}
+
+function uiInstallTrigger() {
+  Auth.assertOwner();
+  installDailyTrigger();
+  return 'Nightly 10:00 PM auto-sync enabled.';
+}
+
+function uiRunSelfTests() {
+  Auth.assertOwner();
+  runSelfTests();
+  return `All built-in unit self-tests passed (v${APP_VERSION}).`;
+}
+
+function uiGetDiagnostics() {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  return {
+    appVersion: APP_VERSION,
+    schemaVersion: parseInt(props.getProperty('SCHEMA_VERSION') || '0', 10) || 0,
+    timeZone: Session.getScriptTimeZone(),
+    auth: Auth.describe(),
+    triggerActive: triggerInstalled_(),
+    lastRun: lastRunFromProps_(props),
+    metaMigrated: props.getProperty('META_TAG_MIGRATION') === 'done'
+  };
+}

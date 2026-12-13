@@ -1,40 +1,58 @@
-# 📘 AI Adaptive Training Coach — User Guide & Knowledge Base
+# 📘 AI Adaptive Training Coach — User Guide (v1.0.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
-1. **Deterministic Coaching Engine (0 AI tokens):** Pulls workouts from Strava (+ optional Hevy Pro), parses Free Hevy sets/volume/RPE, computes physiological load (Power TSS, HR-TRIMP, or Strength RPE) and 28-day **ACWR**, checks your **Gatekeeper Rules**, and stops immediately with **0 tokens** if you stayed on plan.
-2. **Timeless AI Coach (`auto` Google Gemini):** Only wakes up on meaningful deviations (missed `KEY` sessions, >25% duration/distance gap, >8 bpm HR drift, `[TIRED]`/`[SORE]` tags, ACWR spikes), Sunday reviews, or when the next 7 days on `"Training"` are empty.
+
+1. **Deterministic Coaching Engine (0 AI tokens):** pulls workouts from Strava (plus optional Hevy Pro), parses Free Hevy sets/volume/RPE, computes physiological load (Power TSS, HR-TRIMP or Strength RPE) and a 28-day **ACWR**, checks the **Gatekeeper Rules**, and stops immediately with **0 tokens** if you stayed on plan.
+2. **Adaptive AI Coach (`auto` Gemini):** only wakes up on meaningful deviations (missed `KEY` sessions, >25% duration/distance gap, >8 bpm HR drift, `[TIRED]`/`[SORE]` tags, ACWR spikes), Sunday reviews, or when the next 7 days on `"Training"` are empty.
 
 ### Core Coaching Principles
-- **Priority Tiers (`KEY`, `SUPPORT`, `RECOVERY`):** Missed easy `SUPPORT` workouts are dropped—never crammed into tomorrow.
-- **Hard/Easy Guardrail:** Code-level validator rejects AI edits that stack two `HARD` days back-to-back or move `[RACE]`/`[LOCKED]` events.
-- **Smart Time Window:** Running before `17:00` evaluates **yesterday** (catching late-night watch syncs) and adjusts **today + 6 days**; running at/after `17:00` evaluates **today** and adjusts **tomorrow + 6 days**.
+- **Priority tiers (`KEY`, `SUPPORT`, `RECOVERY`):** missed easy `SUPPORT` workouts are dropped — never crammed into tomorrow.
+- **Hard/easy guardrail:** a code-level validator rejects AI edits that stack two `HARD` days back-to-back or move `[RACE]`/`[LOCKED]` events.
+- **Smart time window:** running before `17:00` (your project time zone) evaluates **yesterday** and adjusts **today + 6 days**; at/after `17:00` it evaluates **today** and adjusts **tomorrow + 6 days**.
+- **Owner-only edits:** the coach only touches events it created (they carry a `coach_meta` tag). Your own events are never deleted by the coach.
 
 ## 2. Step-by-Step Setup
-1. **Create Project:** Go to [script.google.com](https://script.google.com) → **New Project**.
-2. **Manifest & Time Zone:** Open **Project Settings** → check **Show `appsscript.json` manifest file** and set your local **Time Zone** (not `Etc/UTC`).
-3. **Copy `src/` Files:** Paste `appsscript.json`, all `.gs` files, and create an HTML file named `Index` with the contents of `src/Index.html`.
-4. **Deploy Private Web UI:** Click **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Only myself`) and bookmark the Web App URL.
-5. **Create Free API Keys:**
+1. **Create project:** [script.google.com](https://script.google.com) → **New Project**.
+2. **Manifest & time zone:** **Project Settings** → check **Show `appsscript.json` manifest file**, and set the time zone to your local zone (not `Etc/UTC`). The 10 PM trigger and the 17:00 cutoff follow this setting.
+3. **Copy `src/` files:** paste `appsscript.json`, all `.gs` files, and create an HTML file named `Index` containing `src/Index.html`.
+4. **Deploy the private web UI:** **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Only myself`) and bookmark the URL.
+5. **Create free API keys:**
    - **Gemini:** [aistudio.google.com](https://aistudio.google.com) → Create API key.
-   - **Strava:** [strava.com/settings/api](https://www.strava.com/settings/api) → Create app with Authorization Callback Domain `localhost` *(Note: Strava requires an active Strava subscription for Standard Tier API apps)*.
-   - **Hevy:**
-     - **Free Hevy:** Enable **Hevy → Strava sync** in the Hevy app and leave `HEVY_API_KEY` blank. The script reads your sets, reps, kg, and RPE automatically from Strava!
-     - **Hevy Pro *(Optional)*:** Paste your Hevy Developer API key in **API Connections**.
-6. **Connect & Launch (Inside the Web UI):**
-   - **API Connections tab:** Save keys → click **Open Strava Authorize Page** → authorize → copy the entire `http://localhost/exchange_token?...` URL from your browser's address bar (ignoring the "site can't be reached" screen) → paste & click **Connect Strava**.
-   - **Season & Races tab *(Optional)*:** Add your upcoming goal races to enable automatic Base → Specificity → Taper → Post-Race Recovery phases.
-   - **Dashboard tab:** Click **🩺 Verify Setup** → **📅 Generate 14-Day Plan** → **⏰ Enable 10 PM Auto-Sync**.
+   - **Strava:** [strava.com/settings/api](https://www.strava.com/settings/api) → create an app with Authorization Callback Domain `localhost` *(Strava requires an active subscription for Standard Tier API apps)*.
+   - **Hevy:** Free Hevy — enable **Hevy → Strava sync** in the Hevy app and leave `HEVY_API_KEY` blank. Hevy Pro (optional) — paste your Hevy developer key.
+6. **Connect & launch (inside the web UI):**
+   - **API Connections:** save keys → **Open Strava Authorize Page** → authorise → copy the entire `http://localhost/exchange_token?...` URL from the address bar (ignoring the "site can't be reached" screen) → paste → **Connect Strava**.
+   - **Season & Races** *(optional)*: add goal races to enable Base → Specificity → Taper → Post-Race Recovery phases.
+   - **Dashboard:** **Verify Setup** → **Generate 14-Day Plan** → **Enable 10 PM Auto-Sync**.
+7. **Confirm it is live:** the dashboard shows `Auto-sync: 10 PM ON` and a **Last Coach Run** panel. After the first nightly run it shows the status and time (for example "On track (0 tokens)").
 
 ## 3. Daily Power Tips
-- **Lock an Event:** Include `[RACE]` or `[LOCKED]` in the title/description.
-- **Ignore Personal Notes:** Prefix non-training items on `"Training"` with `[NOTE]` or `[IGNORE]`.
-- **Report Fatigue Manually:** Add `[TIRED]`, `[SORE]`, or `[SICK]` to today's event title/description before 10 PM to trigger an immediate intensity dial-back.
+- **Lock an event:** include `[RACE]` or `[LOCKED]` in the title/description.
+- **Ignore personal notes:** prefix non-training items on `"Training"` with `[NOTE]` or `[IGNORE]`.
+- **Report fatigue manually:** add `[TIRED]`, `[SORE]` or `[SICK]` to today's event before 10 PM to trigger an intensity dial-back.
+- **Health check:** press **Diagnostics** on the dashboard for version, time zone, trigger state, whether calendar metadata has been migrated, and the last run.
 
 ## 4. Troubleshooting
-- **Browser shows "This site can't be reached (localhost)" during Strava connect:** Expected! Copy the full URL from the address bar and paste it into Step 2 in the UI.
-- **"Google hasn't verified this app" warning:** Click **Advanced → Go to [Project Name] (unsafe) → Allow**. The script runs privately inside your own Google account.
-- **Time Zone Warning banner in UI:** Set your local Time Zone in Apps Script **Project Settings** AND `appsscript.json` (e.g., `"Europe/London"`).
-- **HTTP 401 from Strava:** Re-run Strava Connect in the **API Connections** tab.
-- **HTTP 429 from Gemini:** Keep `Auto-fallback` checked in **Athlete Profile & AI** so it automatically switches from `gemini-X.Y-flash` to `flash-lite` (500/day free).
-- **Reset 28-Day Memory:** Delete `LOAD_HISTORY_28D`, `LAST_EVALUATED_DATE`, and `COACH_MEMORY` in **Project Settings → Script Properties**.
+- **"This site can't be reached (localhost)" during Strava connect:** expected. Copy the full URL from the address bar and paste it into Step 2 of the UI.
+- **"Google hasn't verified this app" warning:** click **Advanced → Go to [project] (unsafe) → Allow**. The script runs privately inside your own Google account.
+- **Time zone banner in the UI:** set your local time zone in **Project Settings** and in `appsscript.json`.
+- **"Not authorised" page:** the deployment access was widened. Redeploy with **Execute as: Me** and **Who has access: Only myself**.
+- **HTTP 401 from Strava:** the app refreshes once automatically; if it persists, use **API Connections → Clear Strava** and reconnect.
+- **HTTP 429 from Gemini:** keep **Auto-fallback** checked in **Athlete Profile & AI** so the coach switches to a high-quota Flash-Lite model.
+- **No last run / stale warning:** open **Dashboard → Diagnostics**. If `trigger OFF`, click **Enable 10 PM Auto-Sync**. Apps Script triggers can be dropped by Google after repeated failures — reinstalling fixes it.
+- **Reset the 28-day memory:** in **Project Settings → Script Properties**, delete `LOAD_HISTORY_28D`, `COACH_MEMORY`, `LAST_RUN_AT`, `LAST_RUN_STATUS` and `LAST_RUN_DETAIL`.
+- **Reset calendar metadata migration:** delete `META_TAG_MIGRATION` (the app re-runs the migration on the next load).
+
+## 5. Properties Reference (Script Properties)
+| Property | Purpose |
+|---|---|
+| `GEMINI_API_KEY`, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REFRESH_TOKEN`, `HEVY_API_KEY` | Credentials (never committed to git) |
+| `TRAINING_CALENDAR_ID`, `CALENDAR_NAME` | Target calendar |
+| `USER_*`, `SCHEDULE_PREFS`, `LLM_MODEL`, `AUTO_MODEL_FALLBACK`, `INCLUDE_NUTRITION`, `NOTIFY_EMAIL_ON_EDIT` | Athlete profile & AI preferences |
+| `SEASON_RACES`, `COACH_MEMORY`, `LOAD_HISTORY_28D` | Coach state |
+| `LAST_RUN_AT`, `LAST_RUN_STATUS`, `LAST_RUN_DETAIL`, `LAST_RUN_TOKENS`, `LAST_RUN_DURATION_MS` | Run telemetry shown on the dashboard |
+| `SCHEMA_VERSION`, `META_TAG_MIGRATION`, `TRIGGER_INSTALLED_AT`, `APP_VERSION` | Versioning & migration state |
+
+## 6. Updating
+See [`UPDATE.md`](UPDATE.md). Never re-copy only some files: a partial copy mixes versions and is the most common cause of confusing failures.

@@ -1,3 +1,7 @@
+/**
+ * 02_Providers.gs — activity sources (Strava, Hevy Pro), load computation, health checks.
+ */
+
 const LoadStrategies = (() => {
   const STRATEGIES = [
     (act, cfg) => {
@@ -43,13 +47,42 @@ const LoadStrategies = (() => {
 })();
 
 const Providers = (() => {
+  const STRAVA_PAGE_SIZE = 50;
+  const STRAVA_MAX_PAGES = 10;
+  const HEVY_MAX_PAGES = 5;
+  const TOKEN_SAFETY_MS = 120000;
+  const DETAIL_CACHE_SECONDS = 21600;
+
+  function cache_() {
+    return CacheService.getScriptCache();
+  }
+
+  /**
+   * Returns a Strava access token, reusing the cached one until it is close to expiry.
+   * @param {Object} props script properties
+   * @param {boolean} [forceRefresh] ignore the cached token
+   */
+  function getStravaAccessToken(props, forceRefresh) {
+    if (!forceRefresh) {
+      const cached = props.getProperty('STRAVA_ACCESS_TOKEN');
+      const expiresAt = parseInt(props.getProperty('STRAVA_TOKEN_EXPIRES_AT') || '0', 10);
+      if (cached && Number.isFinite(expiresAt) && expiresAt - TOKEN_SAFETY_MS > Date.now()) {
+        return cached;
+      }
+    }
+    const data = refreshStravaToken(props);
+    return data.accessToken;
+  }
+
   function refreshStravaToken(props) {
+    const refreshToken = props.getProperty('STRAVA_REFRESH_TOKEN');
+    if (!refreshToken) throw new Error('Strava is not connected. Use API Connections -> Connect Strava.');
     const res = Http.fetchWithRetry('https://www.strava.com/oauth/token', {
       method: 'post',
       payload: {
         client_id: props.getProperty('STRAVA_CLIENT_ID'),
         client_secret: props.getProperty('STRAVA_CLIENT_SECRET'),
-        refresh_token: props.getProperty('STRAVA_REFRESH_TOKEN'),
+        refresh_token: refreshToken,
         grant_type: 'refresh_token'
       }
     });
@@ -57,7 +90,26 @@ const Providers = (() => {
     if (data && data.error) throw new Error('Strava refresh error: ' + (data.error_description || data.error));
     if (!data || !data.access_token) throw new Error('Strava refresh response missing access_token');
     if (data.refresh_token) props.setProperty('STRAVA_REFRESH_TOKEN', data.refresh_token);
-    return data.access_token;
+
+    const expiresInSec = parseInt(data.expires_in, 10);
+    const expiresIn = Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 21600;
+    props.setProperty('STRAVA_ACCESS_TOKEN', data.access_token);
+    props.setProperty('STRAVA_TOKEN_EXPIRES_AT', String(Date.now() + expiresIn * 1000));
+    return { accessToken: data.access_token, expiresIn };
+  }
+
+  /** GET against Strava with one automatic re-auth on 401 (expired/revoked token). */
+  function stravaGet(url, props) {
+    const attempt = (force) => Http.fetchWithRetry(url, {
+      headers: { Authorization: 'Bearer ' + getStravaAccessToken(props, force) }
+    });
+    try {
+      return attempt(false);
+    } catch (err) {
+      if (!/HTTP 401/.test(String(err && err.message))) throw err;
+      Logger.log('Strava returned 401; refreshing access token and retrying once.');
+      return attempt(true);
+    }
   }
 
   function parseHevyStravaDescription(desc) {
@@ -105,29 +157,56 @@ const Providers = (() => {
     };
   }
 
+  function cachedHevyParse(activityId, description) {
+    const key = 'HEVY_DESC_' + activityId;
+    try {
+      const hit = cache_().get(key);
+      if (hit) return JSON.parse(hit);
+    } catch (_) {}
+    const parsed = parseHevyStravaDescription(description);
+    if (parsed) {
+      try { cache_().put(key, JSON.stringify(parsed), DETAIL_CACHE_SECONDS); } catch (_) {}
+    }
+    return parsed;
+  }
+
   const StravaAdapter = {
     name: 'Strava',
     isEnabled: (ctx) => !!ctx.props.getProperty('STRAVA_REFRESH_TOKEN'),
-    healthCheck: (ctx) => { refreshStravaToken(ctx.props); },
+    healthCheck: (ctx) => { getStravaAccessToken(ctx.props, true); },
     fetchActivities: (startDate, endDate, ctx) => {
-      const token = refreshStravaToken(ctx.props);
       const after = Math.floor(startDate.getTime() / 1000);
       const before = Math.floor(endDate.getTime() / 1000);
       const fetchPage = (cursor) => {
-        const url = `${ctx.cfg.stravaApiBase}/athlete/activities?after=${cursor}&before=${before}&per_page=50`;
-        return JSON.parse(Http.fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } }).getContentText());
+        const url = `${ctx.cfg.stravaApiBase}/athlete/activities?after=${cursor}&before=${before}&per_page=${STRAVA_PAGE_SIZE}`;
+        return JSON.parse(stravaGet(url, ctx.props).getContentText());
       };
+
       const raw = [];
       let cursor = after;
-      for (;;) {
-        const page = fetchPage(cursor);
-        if (!Array.isArray(page) || page.length === 0) break;
-        raw.push(...page);
-        if (page.length < 50) break;
-        const last = page[page.length - 1];
-        if (!last || !last.start_date) break;
-        cursor = String(Math.floor(new Date(last.start_date).getTime() / 1000) + 1);
+      for (let page = 0; page < STRAVA_MAX_PAGES; page++) {
+        const batch = fetchPage(cursor);
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        raw.push(...batch);
+        if (batch.length < STRAVA_PAGE_SIZE) break;
+
+        // Advance past the newest start time seen so far (never backwards, never +1s).
+        let maxStart = 0;
+        batch.forEach(a => {
+          if (a && a.start_date) {
+            const ms = new Date(a.start_date).getTime();
+            if (Number.isFinite(ms) && ms > maxStart) maxStart = ms;
+          }
+        });
+        if (!maxStart) break;
+        const nextCursor = Math.floor(maxStart / 1000) + 1;
+        if (nextCursor <= cursor) break;
+        cursor = nextCursor;
       }
+      if (raw.length >= STRAVA_PAGE_SIZE * STRAVA_MAX_PAGES) {
+        Logger.log('Strava pagination stopped at the page cap; older activities in this window may be missing.');
+      }
+
       const hasHevyPro = !!ctx.props.getProperty('HEVY_API_KEY');
 
       return raw.map(a => {
@@ -149,13 +228,14 @@ const Providers = (() => {
           weighted_average_watts: a.weighted_average_watts ? Math.round(a.weighted_average_watts) : null
         };
 
-        if (isStrength && !hasHevyPro && a.id) {
+        if (isStrength && a.id) {
           try {
             const detailUrl = `${ctx.cfg.stravaApiBase}/activities/${a.id}?include_all_efforts=false`;
-            const detail = JSON.parse(Http.fetchWithRetry(detailUrl, { headers: { Authorization: `Bearer ${token}` } }, 2).getContentText());
-            const hevyParsed = parseHevyStravaDescription(detail.description);
+            const detail = JSON.parse(stravaGet(detailUrl, ctx.props).getContentText());
+            const hevyParsed = cachedHevyParse(a.id, detail.description);
             if (hevyParsed) {
               base.source = 'strava-hevy';
+              base.hasHevyPro = hasHevyPro;
               base.totalSets = hevyParsed.totalSets;
               base.totalReps = hevyParsed.totalReps;
               base.volumeKg = hevyParsed.volumeKg;
@@ -192,7 +272,7 @@ const Providers = (() => {
         const byWorkoutId = {};
         let page = 1, pageCount = 1;
 
-        while (page <= pageCount && page <= 5) {
+        while (page <= pageCount && page <= HEVY_MAX_PAGES) {
           const res = Http.fetchWithRetry(`https://api.hevyapp.com/v1/workouts/events?page=${page}&pageSize=10&since=${since}`, {
             headers: { 'api-key': key, accept: 'application/json' }
           });
@@ -259,10 +339,19 @@ const Providers = (() => {
     });
   }
 
+  /**
+   * Extension point: providers may implement fetchReadiness(dateStr, ctx).
+   * No provider implements it yet, so this returns {} and the coach treats readiness
+   * as unavailable (it is only sent to the model when non-empty).
+   */
   function fetchReadinessSignals(dateStr, ctx) {
     const signals = {};
     REGISTRY.forEach(adapter => {
-      if (adapter.isEnabled(ctx) && adapter.fetchReadiness) signals[adapter.name] = adapter.fetchReadiness(dateStr, ctx);
+      if (adapter.isEnabled(ctx) && typeof adapter.fetchReadiness === 'function') {
+        try { signals[adapter.name] = adapter.fetchReadiness(dateStr, ctx); } catch (e) {
+          Logger.log(`Readiness fetch warning (${adapter.name}): ${e.message}`);
+        }
+      }
     });
     return signals;
   }
@@ -276,5 +365,17 @@ const Providers = (() => {
     });
   }
 
-  return { fetchAllActivities, fetchReadinessSignals, healthCheckAll, parseHevyStravaDescription };
+  function resetStravaTokenCache(props) {
+    props.deleteProperty('STRAVA_ACCESS_TOKEN');
+    props.deleteProperty('STRAVA_TOKEN_EXPIRES_AT');
+  }
+
+  return {
+    fetchAllActivities,
+    fetchReadinessSignals,
+    healthCheckAll,
+    parseHevyStravaDescription,
+    getStravaAccessToken,
+    resetStravaTokenCache
+  };
 })();

@@ -1,21 +1,95 @@
-function runDailyCoach() {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) return { status: 'SKIPPED', message: 'Another instance is already running.' };
+/**
+ * 06_Main.gs — the daily coaching run.
+ *
+ * Guarantees:
+ *  - only one instance runs at a time (LockService)
+ *  - every exit path records run telemetry (LAST_RUN_*) for the dashboard
+ *  - work stops before the Apps Script 6-minute ceiling and reports cleanly
+ *  - failures send an error email and rethrow (so the trigger shows as failed)
+ */
 
+function recordRun_(props, status, detail, extra) {
+  const stamp = new Date();
+  const info = extra || {};
+  try {
+    props.setProperty('APP_VERSION', APP_VERSION);
+    props.setProperty('LAST_RUN_AT', stamp.toISOString());
+    props.setProperty('LAST_RUN_STATUS', String(status || 'UNKNOWN'));
+    props.setProperty('LAST_RUN_DETAIL', String(detail || '').slice(0, 300));
+    props.setProperty('LAST_RUN_DURATION_MS', String(info.durationMs !== undefined ? info.durationMs : 0));
+    if (info.tokensUsed !== undefined) props.setProperty('LAST_RUN_TOKENS', String(info.tokensUsed));
+    if (info.model) props.setProperty('LAST_RUN_MODEL', String(info.model));
+  } catch (e) {
+    Logger.log('Run telemetry write failed: ' + e.message);
+  }
+  try {
+    console.info('[coach-run] ' + JSON.stringify({
+      version: APP_VERSION,
+      status: status,
+      detail: String(detail || '').slice(0, 200),
+      durationMs: info.durationMs,
+      tokensUsed: info.tokensUsed,
+      created: info.created,
+      patched: info.patched,
+      triggers: info.triggers
+    }));
+  } catch (_) {
+    Logger.log('[coach-run] ' + status + ': ' + String(detail || '').slice(0, 200));
+  }
+}
+
+function notifyRunError_(now, tz, err) {
+  try {
+    let email = '';
+    try { email = Session.getEffectiveUser().getEmail(); } catch (_) {}
+    if (!email) { try { email = Session.getActiveUser().getEmail(); } catch (_) {} }
+    if (!email) return;
+    const stack = String((err && (err.stack || err.message)) || err).slice(0, 2000);
+    MailApp.sendEmail(email, `[AI Coach Error] ${DateUtil.format(now, tz)}`, [
+      `AI Adaptive Training Coach v${APP_VERSION}`,
+      '',
+      stack
+    ].join('\n'));
+  } catch (mailErr) {
+    Logger.log('Error notification email failed: ' + mailErr.message);
+  }
+}
+
+function runDailyCoach() {
+  const startedAt = Date.now();
   const props = PropertiesService.getScriptProperties();
-  Migrations.runIfNeeded(props);
-  const cfg = Config.get();
+  const lock = LockService.getScriptLock();
+  const elapsed = () => Date.now() - startedAt;
+
+  if (!lock.tryLock(15000)) {
+    const message = 'Another instance is already running.';
+    recordRun_(props, 'SKIPPED', message, { durationMs: elapsed(), tokensUsed: 0 });
+    Logger.log('[coach-run] SKIPPED: ' + message);
+    return { status: 'SKIPPED', message };
+  }
+
   const tz = Session.getScriptTimeZone();
   const now = new Date();
+  const deadline = startedAt + Config.DEFAULTS.RUN_BUDGET_MS;
 
   const toLocalMidnight = (ds) => {
     const [y, m, d] = ds.split('-').map(Number);
     return new Date(y, m - 1, d, 0, 0, 0);
   };
+  const ensureBudget = (stage) => {
+    if (Date.now() > deadline) {
+      throw new Error(`Time budget exhausted before ${stage}. No calendar changes were made; the next run will retry.`);
+    }
+  };
 
   try {
+    Migrations.runIfNeeded(props);
+    const cfg = Config.get();
     const cal = ensureTrainingCalendar_();
-    const isMorning = now.getHours() < 17;
+    CalendarRepo.ensureMetaMigrated(cal, props, tz);
+
+    // Time-zone-safe: never trust Date#getHours(), which follows the runtime locale.
+    const isMorning = DateUtil.hourInTz(now, tz) < 17;
     const todayStr = DateUtil.format(now, tz);
     const evalDateStr = isMorning ? DateUtil.shift(todayStr, -1) : todayStr;
     const horizonStartStr = isMorning ? todayStr : DateUtil.shift(todayStr, 1);
@@ -30,6 +104,7 @@ function runDailyCoach() {
 
     const actuals = Providers.fetchAllActivities(evalStart, evalEnd, ctx);
     const readiness = Providers.fetchReadinessSignals(evalDateStr, ctx);
+    const hasReadiness = Object.keys(readiness).length > 0;
     const evalLoad = actuals.reduce((sum, a) => sum + a.load, 0);
     const acwr = Coach.updateAndComputeACWR(props, evalDateStr, evalLoad);
 
@@ -38,47 +113,54 @@ function runDailyCoach() {
     const upcoming = Coach.parseEvents(cal.getEvents(horizonStart, horizonEnd), tz);
 
     if (upcoming.length === 0) {
+      ensureBudget('plan generation');
       const gen = AIRouter.generatePlan({
         startDate: horizonStartStr, daysCount: Config.DEFAULTS.LOOKAHEAD_DAYS,
         athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts }, includeNutrition: cfg.includeNutrition,
         seasonContext: seasonCtx, loadMetrics: acwr, lastEvaluatedActuals: actuals,
         coachMemory: props.getProperty('COACH_MEMORY') || 'Continuing training.'
-      }, props.getProperty('GEMINI_API_KEY'), cfg);
+      }, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
       const safeDays = Coach.validateGeneratedPlan(gen.days, horizonStartStr, Config.DEFAULTS.LOOKAHEAD_DAYS, actuals);
+      ensureBudget('writing the generated plan');
       const res = CalendarRepo.writeGeneratedDays(cal, safeDays);
       if (gen.updatedMemory) props.setProperty('COACH_MEMORY', gen.updatedMemory.slice(0, 450));
       if (cfg.notifyEmail && res.created > 0) CalendarRepo.sendDigest(evalDateStr, ['Rolling microcycle'], gen.coachNote, [`Created ${res.created} events`], acwr);
-      return { status: 'GENERATED', message: `Generated ${res.created} new workouts (${seasonCtx.phase}).` };
+      const message = `Generated ${res.created} new workouts (${seasonCtx.phase}).`;
+      recordRun_(props, 'GENERATED', message, { durationMs: elapsed(), tokensUsed: 1, created: res.created });
+      return { status: 'GENERATED', message };
     }
 
     const triggers = Coach.evaluateGatekeeper(evalPlanned, actuals, acwr, evalStart, seasonCtx, readiness);
     if (triggers.length === 0) {
-      return { status: 'OK_ZERO_TOKENS', message: `On track [${evalDateStr}] Load:${evalLoad} ACWR:${acwr.acwr}. 0 tokens used.` };
+      const message = `On track [${evalDateStr}] Load:${evalLoad} ACWR:${acwr.acwr}. 0 tokens used.`;
+      recordRun_(props, 'OK_ZERO_TOKENS', message, { durationMs: elapsed(), tokensUsed: 0 });
+      return { status: 'OK_ZERO_TOKENS', message };
     }
 
-    const aiResult = AIRouter.adjustPlan({
+    ensureBudget('the AI adjustment');
+    const aiPayload = {
       evaluatedDate: evalDateStr, triggerReasons: triggers, athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts },
-      seasonContext: seasonCtx, loadMetrics: acwr, readiness, coachMemory: props.getProperty('COACH_MEMORY') || 'Baseline.',
+      seasonContext: seasonCtx, loadMetrics: acwr, coachMemory: props.getProperty('COACH_MEMORY') || 'Baseline.',
       evaluatedPlanned: evalPlanned.map(Coach.simplifyForLLM), evaluatedActual: actuals,
       next7Days: upcoming.map(Coach.simplifyForLLM)
-    }, props.getProperty('GEMINI_API_KEY'), cfg);
+    };
+    if (hasReadiness) aiPayload.readiness = readiness;
+
+    const aiResult = AIRouter.adjustPlan(aiPayload, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
     const safePatches = Coach.validatePatches(aiResult.patches, upcoming, horizonStartStr, horizonLastDayStr);
+    ensureBudget('applying the AI patches');
     const logs = CalendarRepo.applyPatches(cal, safePatches, upcoming);
     if (aiResult.updatedMemory) props.setProperty('COACH_MEMORY', aiResult.updatedMemory.slice(0, 450));
     if (cfg.notifyEmail && logs.length > 0) CalendarRepo.sendDigest(evalDateStr, triggers, aiResult.coachNote, logs, acwr);
 
-    return { status: 'ADJUSTED', message: `${logs.length} update(s) applied. ${aiResult.coachNote}`, triggers };
+    const message = `${logs.length} update(s) applied. ${aiResult.coachNote}`;
+    recordRun_(props, 'ADJUSTED', message, { durationMs: elapsed(), tokensUsed: 1, patched: logs.length, triggers: triggers.length });
+    return { status: 'ADJUSTED', message, triggers };
   } catch (err) {
-    try {
-      let email = '';
-      try { email = Session.getEffectiveUser().getEmail(); } catch (_) {}
-      if (!email) { try { email = Session.getActiveUser().getEmail(); } catch (_) {} }
-      if (email) MailApp.sendEmail(email, `[AI Coach Error] ${DateUtil.format(now, tz)}`, err.stack || err.message);
-    } catch (mailErr) {
-      Logger.log('Error notification email failed: ' + mailErr.message);
-    }
+    recordRun_(props, 'ERROR', (err && err.message) || String(err), { durationMs: elapsed(), tokensUsed: 0 });
+    notifyRunError_(now, tz, err);
     throw err;
   } finally {
     lock.releaseLock();

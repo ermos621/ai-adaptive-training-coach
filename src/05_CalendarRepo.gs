@@ -1,4 +1,61 @@
+/**
+ * 05_CalendarRepo.gs — the only writer of coach events and coach metadata.
+ *
+ * Metadata lives in the `coach_meta` calendar event tag (CalendarEvent.setTag/getTag).
+ * The legacy `---COACH_META---` description block is supported for reading and is
+ * migrated into tags by ensureMetaMigrated().
+ */
+
 const CalendarRepo = (() => {
+  const MIGRATION_FLAG = 'META_TAG_MIGRATION';
+  const MIGRATION_WINDOW_PAST_DAYS = 45;
+  const MIGRATION_WINDOW_FUTURE_DAYS = 180;
+  const MIGRATION_MAX_EVENTS = 300;
+
+  function metaKey_() {
+    return Config.DEFAULTS.META_TAG_KEY;
+  }
+
+  function bodyOf_(description) {
+    const desc = description || '';
+    const idx = desc.indexOf(Config.DEFAULTS.META_DELIMITER);
+    return (idx === -1 ? desc : desc.slice(0, idx)).trim();
+  }
+
+  /**
+   * Writes body + metadata onto an event, preferring the tag.
+   * Falls back to the description delimiter only if setTag is unavailable, so
+   * metadata is never silently lost.
+   */
+  function writeMeta_(calEv, body, meta) {
+    const json = JSON.stringify(meta);
+    if (calEv && typeof calEv.setTag === 'function') {
+      calEv.setDescription(body);
+      calEv.setTag(metaKey_(), json);
+      return 'tag';
+    }
+    calEv.setDescription(`${body}\n\n${Config.DEFAULTS.META_DELIMITER}\n${json}`);
+    return 'description';
+  }
+
+  function buildMeta_(d) {
+    const isRest = d.sport === 'Rest';
+    const isStrengthOnly = (d.sport === 'WeightTraining' || d.sport === 'Crossfit') && !d.targetKm;
+    return {
+      isRest,
+      sport: d.sport,
+      targetKm: isRest ? 0 : (d.targetKm || 0),
+      targetMin: (isRest || isStrengthOnly) ? 0 : (d.durationMin || 45),
+      hasGym: isStrengthOnly || !!d.gymMin,
+      gymMin: isStrengthOnly ? (d.gymMin || d.durationMin || 45) : (d.gymMin || 0),
+      targetMaxHR: (isRest || isStrengthOnly) ? null : (d.targetMaxHR || null),
+      tier: isRest ? 'RECOVERY' : d.tier,
+      intensity: isRest ? 'EASY' : d.intensity,
+      locked: !!d.locked,
+      managed: true
+    };
+  }
+
   function writeGeneratedDays(cal, days) {
     const tz = Session.getScriptTimeZone();
     let created = 0, skipped = 0;
@@ -12,26 +69,15 @@ const CalendarRepo = (() => {
         skipped++;
         return;
       }
-      const start = new Date(y, m - 1, day, typeof d.startHour === 'number' ? d.startHour : Config.DEFAULTS.DEFAULT_START_HOUR, 0, 0);
-      const end = new Date(start.getTime() + Math.max(30, d.durationMin || 60) * 60000);
-      const isRest = d.sport === 'Rest';
-      const isStrengthOnly = (d.sport === 'WeightTraining' || d.sport === 'Crossfit') && !d.targetKm;
-      const meta = {
-        isRest,
-        sport: d.sport,
-        targetKm: isRest ? 0 : (d.targetKm || 0),
-        targetMin: (isRest || isStrengthOnly) ? 0 : (d.durationMin || 45),
-        hasGym: isStrengthOnly || !!d.gymMin,
-        gymMin: isStrengthOnly ? (d.gymMin || d.durationMin || 45) : (d.gymMin || 0),
-        targetMaxHR: (isRest || isStrengthOnly) ? null : (d.targetMaxHR || null),
-        tier: isRest ? 'RECOVERY' : d.tier,
-        intensity: isRest ? 'EASY' : d.intensity,
-        locked: !!d.locked,
-        managed: true
-      };
-      cal.createEvent(d.title, start, end, {
-        description: `${d.description}\n\n${Config.DEFAULTS.META_DELIMITER}\n${JSON.stringify(meta)}`
-      });
+      const startHour = Coach.clampInt(d.startHour, 0, 23, Config.DEFAULTS.DEFAULT_START_HOUR);
+      const durationMin = Coach.clampInt(d.durationMin, 5, 300, 60);
+      const start = new Date(y, m - 1, day, startHour, 0, 0);
+      const end = new Date(start.getTime() + durationMin * 60000);
+      const title = Coach.clampTitle(d.title) || 'Training session';
+      const body = Coach.clampDesc(d.description);
+
+      const calEv = cal.createEvent(title, start, end);
+      writeMeta_(calEv, body, buildMeta_(d));
       created++;
     });
     return { created, skipped };
@@ -49,25 +95,25 @@ const CalendarRepo = (() => {
         return;
       }
 
+      const origMeta = orig.meta || {};
+
       if (p.action === 'delete') {
         calEv.deleteEvent();
         logs.push(`DELETED (${orig.date}): ${orig.title}`);
         return;
       }
       if (p.action === 'update') {
-        const newTitle = p.newTitle || orig.title;
-        const rawBody = p.newDescription !== undefined
-          ? p.newDescription
-          : orig.desc.split(Config.DEFAULTS.META_DELIMITER)[0];
-        const bodyText = rawBody.split(Config.DEFAULTS.META_DELIMITER)[0].trim();
+        const newTitle = Coach.clampTitle(p.newTitle || orig.title) || orig.title;
+        const rawBody = p.newDescription !== undefined ? p.newDescription : bodyOf_(orig.desc);
+        const bodyText = Coach.clampDesc(bodyOf_(rawBody));
 
         const looksRest = /^\s*(?:\uD83D[\uDFE6\uDFE9\uDFE7\uDFE5]|\u2B1C)?\s*(?:W\d+[^:]*:\s*)?(?:Full\s*)?Rest(?:\s*Day)?\b/i.test(newTitle)
           || /\bRest\s*Day\b/i.test(newTitle)
-          || (p.newTargetMin === 0 && !p.newTargetKm && !orig.meta.hasGym);
+          || (p.newTargetMin === 0 && !p.newTargetKm && !origMeta.hasGym);
 
         let updatedMeta;
         if (looksRest) {
-          updatedMeta = Object.assign({}, orig.meta, {
+          updatedMeta = Object.assign({}, origMeta, {
             isRest: true,
             sport: 'Rest',
             tier: 'RECOVERY',
@@ -79,16 +125,16 @@ const CalendarRepo = (() => {
             targetMaxHR: null
           });
         } else {
-          const tagMeta = (typeof calEv.getTag === 'function') ? calEv.getTag('coach_meta') : null;
+          const tagMeta = (typeof calEv.getTag === 'function') ? calEv.getTag(metaKey_()) : null;
           const baseMeta = p.newDescription !== undefined
             ? Coach.extractMeta(newTitle, bodyText, tagMeta)
-            : Object.assign({}, orig.meta, { sport: Coach.detectSport(newTitle + ' ' + bodyText) });
+            : Object.assign({}, origMeta, { sport: Coach.detectSport(newTitle + ' ' + bodyText) });
           const nextIntensity = p.newIntensity || baseMeta.intensity;
           const nextTier = nextIntensity === 'HARD' ? 'KEY' : (baseMeta.isRest ? 'RECOVERY' : 'SUPPORT');
           updatedMeta = Object.assign({}, baseMeta, {
             isRest: false,
-            locked: orig.meta.locked,
-            managed: orig.meta.managed,
+            locked: !!origMeta.locked,
+            managed: true,
             intensity: nextIntensity,
             tier: nextTier,
             targetKm: p.newTargetKm !== undefined ? p.newTargetKm : baseMeta.targetKm,
@@ -97,8 +143,7 @@ const CalendarRepo = (() => {
         }
 
         if (p.newTitle) calEv.setTitle(newTitle);
-        calEv.setDescription(bodyText);
-        if (typeof calEv.setTag === 'function') calEv.setTag('coach_meta', JSON.stringify(updatedMeta));
+        writeMeta_(calEv, bodyText, updatedMeta);
 
         if (p.newDate && p.newDate !== orig.date) {
           const [y, m, d] = p.newDate.split('-').map(Number);
@@ -112,6 +157,11 @@ const CalendarRepo = (() => {
     return logs;
   }
 
+  /**
+   * Deletes coach-managed, unlocked future events.
+   * Only events that carry coach metadata (`managed: true`, a `coach_meta` tag, or the
+   * legacy delimiter) are eligible — personal events typed by the user are never touched.
+   */
   function clearUnlockedFuture(cal, tz) {
     const todayStr = DateUtil.format(new Date(), tz);
     const [y, m, d] = todayStr.split('-').map(Number);
@@ -122,30 +172,102 @@ const CalendarRepo = (() => {
 
     let removed = 0;
     Coach.parseEvents(cal.getEvents(start, end), tz).forEach(ev => {
-      const isAppManaged = (!!ev.meta && !!ev.meta.managed) || !!ev.hasTagMeta || ev.desc.includes(Config.DEFAULTS.META_DELIMITER);
-      if ((!ev.meta || !ev.meta.locked) && isAppManaged) {
-        const calEv = cal.getEventById(ev.id);
-        if (calEv && !(calEv.isRecurringEvent && calEv.isRecurringEvent())) {
-          calEv.deleteEvent();
-          removed++;
-        }
+      const meta = ev.meta || {};
+      const isAppManaged = !!meta.managed || !!ev.hasAppMeta;
+      if (!isAppManaged || meta.locked) return;
+      const calEv = cal.getEventById(ev.id);
+      if (calEv && !(calEv.isRecurringEvent && calEv.isRecurringEvent())) {
+        calEv.deleteEvent();
+        removed++;
       }
     });
     return removed;
   }
 
-  function sendDigest(dateStr, reasons, note, logs, acwr) {
-    const email = Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail();
-    if (!email) {
-      Logger.log('Digest email skipped: no user email available in trigger context.');
-      return;
+  /**
+   * One-time v1 -> v2 migration: move coach metadata out of event descriptions and into
+   * the `coach_meta` tag, keeping descriptions clean. Idempotent and safe to call often
+   * (it short-circuits on a property flag).
+   */
+  function ensureMetaMigrated(cal, props, tz) {
+    if (props.getProperty(MIGRATION_FLAG) === 'done') return 0;
+    if (!cal) return 0;
+
+    const todayStr = DateUtil.format(new Date(), tz);
+    const startStr = DateUtil.shift(todayStr, -MIGRATION_WINDOW_PAST_DAYS);
+    const endStr = DateUtil.shift(todayStr, MIGRATION_WINDOW_FUTURE_DAYS);
+    const toDate = ds => {
+      const [y, m, d] = ds.split('-').map(Number);
+      return new Date(y, m - 1, d, 0, 0, 0);
+    };
+
+    let scanned = 0, migrated = 0, failed = 0;
+    try {
+      const events = cal.getEvents(toDate(startStr), toDate(endStr)).slice(0, MIGRATION_MAX_EVENTS);
+      events.forEach(ev => {
+        scanned++;
+        const desc = ev.getDescription() || '';
+        if (desc.indexOf(Config.DEFAULTS.META_DELIMITER) === -1) return;
+        if (typeof ev.setTag !== 'function') { failed++; return; }
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(desc.split(Config.DEFAULTS.META_DELIMITER)[1].trim());
+        } catch (_) {
+          return; // leave unparseable legacy blocks untouched
+        }
+        try {
+          ev.setTag(metaKey_(), JSON.stringify(parsed));
+          ev.setDescription(bodyOf_(desc));
+          migrated++;
+        } catch (e) {
+          failed++;
+          Logger.log('Meta migration failed for event ' + ev.getId() + ': ' + e.message);
+        }
+      });
+    } catch (e) {
+      Logger.log('Meta migration scan warning: ' + e.message);
+      return 0;
     }
-    MailApp.sendEmail(email, `[AI Coach] Plan Updated (${dateStr})`, [
-      `Triggers: ${reasons.join(' | ')}`,
-      `Load: Eval=${acwr.evaluatedLoad} | 7d=${acwr.acute7d} | 28d Avg=${acwr.chronicWeeklyAvg} | ACWR=${acwr.acwr}`,
-      `\nCoach Note:\n${note}`, `\nUpdates:\n- ${logs.join('\n- ')}`
-    ].join('\n'));
+
+    if (failed === 0) {
+      props.setProperty(MIGRATION_FLAG, 'done');
+      if (migrated > 0) Logger.log(`Meta migration complete: ${migrated} event(s) moved to the coach_meta tag.`);
+    } else {
+      const attempts = (parseInt(props.getProperty('META_TAG_MIGRATION_ATTEMPTS') || '0', 10) || 0) + 1;
+      props.setProperty('META_TAG_MIGRATION_ATTEMPTS', String(attempts));
+      Logger.log(`Meta migration incomplete: ${migrated} migrated, ${failed} failed (attempt ${attempts}).`);
+      if (attempts >= 3) {
+        // Stop scanning on every dashboard load; legacy metadata stays readable from descriptions.
+        props.setProperty(MIGRATION_FLAG, 'done');
+        Logger.log('Meta migration stopped after 3 attempts; legacy description metadata remains supported.');
+      }
+    }
+    return migrated;
   }
 
-  return { writeGeneratedDays, applyPatches, clearUnlockedFuture, sendDigest };
+  function sendDigest(dateStr, reasons, note, logs, acwr) {
+    let email = '';
+    try { email = Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail(); } catch (_) {}
+    if (!email) {
+      Logger.log('Digest email skipped: no user email available in trigger context.');
+      return false;
+    }
+    MailApp.sendEmail(email, `[AI Coach] Plan Updated (${dateStr})`, [
+      `AI Adaptive Training Coach v${APP_VERSION}`,
+      `Triggers: ${reasons.join(' | ')}`,
+      `Load: Eval=${acwr.evaluatedLoad} | 7d=${acwr.acute7d} | 28d Avg=${acwr.chronicWeeklyAvg} | ACWR=${acwr.acwr}`,
+      `\nCoach Note:\n${String(note || '').slice(0, 1200)}`,
+      `\nUpdates:\n- ${logs.slice(0, 40).join('\n- ')}`
+    ].join('\n'));
+    return true;
+  }
+
+  return {
+    writeGeneratedDays,
+    applyPatches,
+    clearUnlockedFuture,
+    ensureMetaMigrated,
+    sendDigest
+  };
 })();
