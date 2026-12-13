@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Training Coach</string>
+    <string name="subtitle">Opens your own private Google Apps Script coach in the browser engine, so your Google sign-in keeps working.</string>
+    <string name="url_label">Your web app URL</string>
+    <string name="url_hint">https://script.google.com/macros/s/…/exec</string>
+    <string name="save_and_open">Save &amp; open coach</string>
+    <string name="open_coach">Open coach</string>
+    <string name="forget_url">Forget saved URL</string>
+    <string name="forgotten">Saved URL removed</string>
+    <string name="error_empty">Paste your web app URL first.</string>
+    <string name="error_https">The URL must start with https://</string>
+    <string name="error_shape">That does not look like an Apps Script web app URL. It must look like:\nhttps://script.google.com/macros/s/&lt;ID&gt;/exec</string>
+    <string name="error_no_browser">No browser is available to open the coach. Install Chrome or another browser and try again.</string>
+    <string name="version_fmt">v%1$s · Android %2$s</string>
+    <string name="help_text">Where to find this URL\n\n1. On a computer, open your Apps Script project.\n2. Deploy → Manage deployments → copy the Web app URL (it ends in /exec).\n3. Open that URL once in Chrome on this phone and sign in to the Google account that deployed the coach.\n4. Paste it above and tap the button.\n\nGood to know\n• The APK is a launcher: it uses your browser, not an embedded WebView, because Google blocks sign-in inside WebViews.\n• Your coach stays private: use the deployment setting “Execute as: Me / Who has access: Only myself”.\n• Works on Android 8.0 (2018) and newer, on all phone CPU types.\n• Your URL is stored only on this phone.</string>
+</resources>

@@ -14,6 +14,18 @@ node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell p
 node tests/secret-scan.js      # fails on committed key-shaped strings
 ```
 
+## The Android app
+`android/` is a small Java launcher (Chrome Custom Tabs) for Android 8.0+. Build it with:
+
+```bash
+cd android && gradle assembleDebug     # JDK 17 + Android SDK platform 34 / build-tools 34.0.0
+```
+
+CI builds it on every change under `android/` (`.github/workflows/android.yml`). Keep
+`minSdk 26` (2018+ phones) and the `INTERNET`-only permission set; the URL allow-list lives in
+`MainActivity.COACH_URL`. Do not switch to a `WebView` — Google blocks OAuth inside WebViews and
+the app would stop working.
+
 ## The installer scripts
 `install-appsscript.ps1`, `install-appsscript.cmd` and `install-appsscript.sh` are the supported
 install/update path for end users. If you change the file list in `src/`, update `$Required` /

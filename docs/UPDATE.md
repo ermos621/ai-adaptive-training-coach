@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.1.1**);
+automatic update. These steps move an existing install to the current release (**v1.2.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run Self-Tests**. All built-in tests must pass.
 5. **Dashboard → Verify Setup**, then **Diagnostics**. Confirm:
-   - version shows `v1.1.1`
+   - version shows `v1.2.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,17 +65,22 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.1.1 specifically
+## Upgrading to v1.2.0 specifically
 
-- **No data migration.** Properties, calendar events and the `coach_meta` tag format are
-  unchanged. `SPORT_VOLUME_7D` regenerates on the next run.
-- **New in this release: the installer.** `install-appsscript.ps1`, `install-appsscript.cmd` and
-  `install-appsscript.sh` upload `src/` and deploy without copy-paste. The application code is
-  unchanged from v1.1.0 apart from the version string.
-- **If you are upgrading from v1.1.0 or older,** also read the coaching notes below (they still
-  apply): generated sessions are validated for 80/20, weekly progression, rest days, hard-session
-  spacing, taper and race windows. Some AI-proposed sessions are intentionally demoted to easy
-  work.
+- **Web app: no data migration.** Properties, calendar events and the `coach_meta` tag format are
+  unchanged. The only web-side change is the version string (`v1.2.0`); the installer can be
+  re-run as usual.
+- **New: the Android launcher APK.** `dist/ai-coach-android-1.0.0.apk` (debug-signed, Android 8.0+)
+  opens your `/exec` URL in Chrome Custom Tabs. Install it, paste your URL once, sign in with the
+  deploying Google account. It stores the URL only on the phone. See the README section
+  **Android app (APK)**.
+- **If you upgrade the web app, the APK does not need reinstalling** — it loads whatever URL you
+  saved, so the newest deployed version opens automatically.
+- **If you installed v1.1.1 by hand,** the installer still works: it reuses `.clasp.json` and
+  updates the same project.
+- **If you are upgrading from v1.1.0 or older,** the coaching notes below still apply: generated
+  sessions are validated for 80/20, weekly progression, rest days, hard-session spacing, taper and
+  race windows, and some AI-proposed sessions are intentionally demoted to easy work.
 - **If you are upgrading from v1.0.x,** add your races in the race builder (taper length depends
   on race type), and set Max/Resting HR + FTP so the zone table is accurate.
 
@@ -85,10 +90,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.1.1
+git checkout v1.2.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.1.1"
-clasp deploy --description "v1.1.1"
+clasp version "v1.2.0"
+clasp deploy --description "v1.2.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -97,7 +102,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.1.1`.
+- Dashboard footer shows `v1.2.0`.
 - **Last Coach Run** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

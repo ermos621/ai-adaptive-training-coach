@@ -3,6 +3,38 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-13
+Android launcher app. The coach now has a home-screen presence on the phone.
+
+### Added
+- **`android/`** — a minimal Android launcher (Java, no native code) that opens the user's own
+  Apps Script `/exec` URL in **Chrome Custom Tabs**. Custom Tabs are used instead of a WebView
+  because Google blocks Google sign-in inside embedded WebViews (`disallowed_useragent`), which
+  would break a "Only myself" deployment.
+  - URL validation (`https://script.google.com/macros/s/<id>/exec` only), saved in app-private
+    preferences, "Forget saved URL".
+  - `minSdk 26` (Android 8.0 — every phone released 2018+), `targetSdk 34`, `INTERNET` permission
+    only, universal APK (arm64/armv7/x86/x86_64), adaptive + legacy launcher icons generated for
+    all densities.
+  - Fallback to a plain `ACTION_VIEW` browser intent when no Custom Tabs provider exists.
+- **`dist/ai-coach-android-1.0.0.apk`** — prebuilt debug-signed APK (~1.2 MB) for sideloading,
+  with its SHA-256 published in the README.
+- **`.github/workflows/android.yml`** — builds the APK on JDK 17 + Gradle 8.7, uploads it as an
+  artifact (pinned action SHAs, read-only token, 25-minute timeout).
+- **`android/README.md`** — compatibility matrix, why-not-WebView rationale, build/install steps.
+- README: new **Android app (APK)** section (compatibility table, three ways to get the APK,
+  install steps, caveats), TOC entry, repo layout and commands.
+
+### Changed
+- Version bumped to 1.2.0. Web app behaviour is unchanged from 1.1.1; the only web-side change is
+  the version string, so existing installs need no data migration.
+- CI is now two workflows: the repository test suite and the Android APK build.
+
+### Verified
+- `gradle assembleDebug` → `BUILD SUCCESSFUL`, APK 1,219,826 bytes, `apksigner` verifies (v2
+  scheme), manifest: `minSdk 26`, `targetSdk 34`, `INTERNET` only, `com.ermos.aicoach`.
+- All repository checks still pass (15 test suites, UI syntax, docs, installers, secret scan).
+
 ## [1.1.1] - 2026-12-13
 One-command installation. No more copy-pasting 11 files.
 

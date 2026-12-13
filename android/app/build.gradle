@@ -1,0 +1,42 @@
+apply plugin: "com.android.application"
+
+android {
+    namespace "com.ermos.aicoach"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.ermos.aicoach"
+        // Android 8.0 (2017) and newer: covers every phone released from 2018 onwards.
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation "androidx.browser:browser:1.8.0"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ["-Xlint:deprecation"]
+}
