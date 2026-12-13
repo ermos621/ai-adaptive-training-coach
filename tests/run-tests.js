@@ -448,7 +448,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.1.0');
+    assert.strictEqual(state.appVersion, '1.1.1');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');

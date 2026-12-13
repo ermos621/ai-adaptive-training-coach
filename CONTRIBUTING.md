@@ -7,11 +7,19 @@
 
 ## Running the tests
 ```bash
-node tests/run-tests.js        # 12 suites (unit, integration, security, timezone)
+node tests/run-tests.js        # 15 suites (unit, integration, security, timezone)
 node tests/check-ui-syntax.js  # inline web-app JS + accessibility contract
 node tests/check-docs.js       # README/docs links, anchors, required sections
+node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell parser)
 node tests/secret-scan.js      # fails on committed key-shaped strings
 ```
+
+## The installer scripts
+`install-appsscript.ps1`, `install-appsscript.cmd` and `install-appsscript.sh` are the supported
+install/update path for end users. If you change the file list in `src/`, update `$Required` /
+`REQUIRED` in both installers and the repository layout in `README.md` — `tests/check-installers.js`
+will catch a missing file list entry, a broken script, or a secret accidentally added there.
+Never commit `.clasp.json` or `.clasprc.json`; both are gitignored.
 The harness loads every `src/*.gs` file into a VM sandbox with mocked GAS services and runs
 12 suites: the built-in `runSelfTests()`, the 0-token gatekeeper path, the AI patch path,
 provider dedupe, dashboard serialisation, calendar-ownership safety, run telemetry, the

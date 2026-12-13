@@ -44,5 +44,8 @@ jobs:
       - name: Documentation links & required sections
         run: node tests/check-docs.js
 
+      - name: Installer syntax & safety
+        run: node tests/check-installers.js
+
       - name: GAS sandbox & integration tests
         run: node tests/run-tests.js

@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-13
+One-command installation. No more copy-pasting 11 files.
+
+### Added
+- **`install-appsscript.ps1`** (Windows), **`install-appsscript.cmd`** (double-click wrapper) and
+  **`install-appsscript.sh`** (macOS/Linux). They run Google's official `clasp` via `npx` to:
+  check the 11 source files, sign you in once, create or reuse an Apps Script project, write the
+  gitignored `.clasp.json` (`rootDir: src`), push every file (manifest included), create a version
+  and web app deployment, and print the `/exec` URL.
+- Flags: `-DryRun` / `--dry-run`, `-ScriptId <ID>` / `--script-id`, `-NoDeploy` / `--no-deploy`,
+  `-UseNoLocalhostLogin` / `--no-localhost-login`, plus `-ClaspTag` to pin the clasp version.
+- Re-running the installer is the supported update path: it updates the same project.
+- **`tests/check-installers.js`**: asserts both installers exist, reference the required clasp
+  steps, never contain secrets, keep `.clasp.json`/`.clasprc.json` gitignored, and pass
+  `bash -n` and the PowerShell parser. Wired into CI.
+- README: new "Fast path" callout, Step 5 split into **Option A — Automated** and
+  **Option B — Manual copy**, installer usage/flags table, installer troubleshooting section,
+  updated requirements (Node.js optional), repository layout and commands.
+- `docs/UPDATE.md`: fast-path update instructions and v1.1.1 notes.
+
+### Changed
+- Version bumped to 1.1.1 (application behaviour unchanged from 1.1.0).
+- CI now runs five checks per time zone (tests, UI syntax, docs, installers, secret scan).
+
 ## [1.1.0] - 2026-12-13
 "Multisport 10/10" coaching release. The engine was reviewed by a multisport coach against the
 original design template and the evidence base for load management, periodisation and taper.

@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.1.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.1.1` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -56,18 +56,42 @@ After the walkthrough you will have:
 | Google account | Personal Gmail works. Used for Apps Script, Calendar and the Gemini key. |
 | Strava account | With workouts, and (usually) an **active Strava subscription** to create an API application. If the API page refuses you, see [Troubleshooting](#troubleshooting). |
 | A browser | Chrome, Edge, Firefox or Safari on desktop. **Do the installation on a computer**, not a phone — copying files is much easier. |
-| Time | ~20–30 minutes, including Google's consent screens. |
+| Time | ~10 minutes with the automated installer, ~20–30 minutes if copying files by hand. |
 | Optional | Hevy account (free or Pro) for strength-session details; Garmin/Coros/Suunto/Apple Watch/Wahoo all reach the coach through Strava. |
+| Optional | **Node.js LTS** (https://nodejs.org) — only needed for the one-command installer. The manual copy path needs nothing. |
 
 ### What you do **not** need
 
 - No server, no hosting, no Docker, no database.
-- No npm install, no build step, no coding.
+- No build step, no coding.
+- No credit card (Gemini free tier + Apps Script free tier).
+- The *only* thing the automated installer downloads is Google's own `clasp` CLI through `npx`.
 - No credit card (Gemini free tier + Apps Script free tier).
 
 ### The one thing that confuses everyone (read this now)
 
 Strava's OAuth flow sends your browser to `http://localhost/exchange_token?...`, and because nothing is running on your computer, **your browser shows an error page**. That is expected and correct. You will **copy the URL from the address bar** and paste it back into the app. Step 8 walks you through it.
+
+### ⚡ Fast path — install without copying files
+
+If you have [Node.js LTS](https://nodejs.org) installed, the repository ships an installer that does Steps 3–6 for you (creates the Apps Script project, uploads `src/`, deploys the web app, prints the URL):
+
+```powershell
+# Windows: double-click install-appsscript.cmd  — or from a terminal:
+.\install-appsscript.cmd
+```
+```bash
+# macOS / Linux:
+chmod +x install-appsscript.sh
+./install-appsscript.sh
+```
+
+- It signs you in through Google once (`clasp login`) and stores credentials **on your machine**, not in the repo.
+- Preview with `-DryRun` (PowerShell) or `--dry-run` (shell).
+- Attach to an existing project with `-ScriptId <ID>` / `--script-id <ID>`.
+- Re-run it any time to update the same project.
+
+You still do Steps 1–2 (Strava app + Gemini key) and Steps 7–10 (keys, Strava connect, first plan, trigger) in the web app. Detailed walkthrough and flags: [Step 5 → Option A](#step-5--add-the-11-code-files).
 
 ---
 
@@ -128,14 +152,69 @@ Strava's OAuth flow sends your browser to `http://localhost/exchange_token?...`,
 
 ## Step 5 — Add the 11 code files
 
+There are **11 files** to get into your Apps Script project: 9 scripts, 1 HTML page, and the manifest. You can do this automatically (**Option A**) or by hand (**Option B**).
+
+### Option A — Automated (recommended, ~2 minutes)
+
+**Prerequisite:** [Node.js LTS](https://nodejs.org) and the **Apps Script API** switched on once at <https://script.google.com/home/usersettings> (toggle *Google Apps Script API* to **On**).
+
+**Windows:**
+```powershell
+# from the unzipped/cloned project folder
+.\install-appsscript.cmd
+```
+Double-clicking `install-appsscript.cmd` works too — the window waits at the end so you can read the URL.
+
+**macOS / Linux:**
+```bash
+chmod +x install-appsscript.sh
+./install-appsscript.sh
+```
+
+What the installer does, in order:
+
+| Stage | Action |
+|---|---|
+| 1 | Verifies all 11 `src/` files exist |
+| 2 | Checks Node + `npx` |
+| 3 | Google sign-in via `clasp login` (first run only; credentials stay in your home folder) |
+| 4 | Creates a new Apps Script project — or reuses the id in `.clasp.json` |
+| 5 | Writes `.clasp.json` (`rootDir: src`, already gitignored) |
+| 6 | `clasp push -f` — uploads every file, manifest included |
+| 7 | `clasp version` + `clasp deploy` — creates the web app deployment |
+| 8 | Prints the **web app URL** and the project editor link |
+
+Useful flags:
+
+```powershell
+.\install-appsscript.ps1 -DryRun                  # show the plan, change nothing
+.\install-appsscript.ps1 -ScriptId <SCRIPT_ID>    # attach to an existing project
+.\install-appsscript.ps1 -NoDeploy                # upload only, deploy yourself
+.\install-appsscript.ps1 -UseNoLocalhostLogin     # remote/SSH sign-in flow
+```
+```bash
+./install-appsscript.sh --dry-run
+./install-appsscript.sh --script-id <SCRIPT_ID>
+./install-appsscript.sh --no-deploy
+./install-appsscript.sh --no-localhost-login
+```
+
+> **Time zone:** the manifest ships with `Europe/London`. If you are elsewhere, you can either fix it once in the editor after installing (**Project Settings → Time Zone**, and `appsscript.json` → `timeZone`), or edit `src/appsscript.json` before running the installer so the pushed manifest is correct.
+>
+> **Already installed by hand?** Run the installer with `-ScriptId <ID>` (find the ID in the editor URL: `script.google.com/home/projects/<ID>/edit`). It will overwrite the remote files with the same `src/` content and deploy a new version.
+
+**Re-running it is how you update** — the same project is reused, files are replaced, and a new deployment is created. To keep the *same* web app URL when updating, finish in the editor: **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**.
+
+### Option B — Manual copy
+
 You are copying the contents of the repo's `src/` folder into your project. There are **11 files**: 10 scripts and 1 HTML page, plus the manifest.
 
-### 5.0 Get the files
+#### 5.0 Get the files
 
 - **Easiest (no git):** open <https://github.com/ermos621/ai-adaptive-training-coach> → green **Code** button → **Download ZIP** → unzip → open the `src` folder.
 - **With git:** `git clone https://github.com/ermos621/ai-adaptive-training-coach.git` then open `src/`.
 
-### 5.1 The file list (copy all of them)
+#### 5.1 The file list (copy all of them)
 
 | File in `src/` | Type to create in the editor | Editor name you type | Purpose |
 |---|---|---|---|
@@ -154,7 +233,7 @@ You are copying the contents of the repo's `src/` folder into your project. Ther
 > **Names matter.** The editor adds `.gs` / `.html` automatically — type the name **without** the extension. The HTML file **must** be called `Index` (the server looks it up by that exact name).
 > The numeric prefixes are only for ordering/readability; keep them so your editor matches this guide.
 
-### 5.2 Create the script files
+#### 5.2 Create the script files
 
 1. The project starts with a file called **`Code.gs`**. You can **delete it** (⋮ menu → **Delete**) or rename it to `00_Core` (⋮ → **Rename**).
 2. Click **＋** next to **Files** → **Script**.
@@ -163,7 +242,7 @@ You are copying the contents of the repo's `src/` folder into your project. Ther
 5. Press **Ctrl+S** (⌘+S on Mac) to save.
 6. Repeat for the remaining eight `.gs` files (`01_…` through `07_…`, then `99_Tests`).
 
-### 5.3 Create the HTML file
+#### 5.3 Create the HTML file
 
 1. Click **＋** → **HTML**.
 2. Type `Index` as the name (the editor adds `.html`).
@@ -171,7 +250,7 @@ You are copying the contents of the repo's `src/` folder into your project. Ther
 
 > If you paste HTML into a *Script* file by mistake, you'll see a red syntax error. Delete the file and recreate it as **HTML**.
 
-### 5.4 Replace the manifest
+#### 5.4 Replace the manifest
 
 1. Click **`appsscript.json`** in the file list.
 2. Replace **all** of its contents with the contents of `src/appsscript.json`.
@@ -179,7 +258,7 @@ You are copying the contents of the repo's `src/` folder into your project. Ther
 
 It must contain `"webapp"` and `"oauthScopes"` — if your editor shows a red error, you pasted invalid JSON (usually a missing `}`). Undo and paste again cleanly.
 
-### 5.5 Sanity check before deploying
+#### 5.5 Sanity check before deploying
 
 Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Providers.gs`, `03_CoachEngine.gs`, `04_AIRouter.gs`, `05_CalendarRepo.gs`, `06_Main.gs`, `07_WebApp.gs`, `99_Tests.gs`, `Index.html`, `appsscript.json`.
 
@@ -187,10 +266,14 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 
 ## Step 6 — Deploy the private web app
 
+> **Using Option A?** The installer already uploaded the files **and** created the deployment, and printed your web app URL. You can skip straight to Step 7 — just bookmark the URL it printed. If you want the deployment to keep its URL on future updates, use **Deploy → Manage deployments → ✏️ → New version** in the editor.
+
+### Option B — Manual deployment
+
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.1.0`
+   - **Description:** `v1.1.1`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -315,9 +398,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.1.0 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.1.1 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.1.0)" |
+| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.1.1)" |
 | 4 | APIs | Dashboard → **Verify Setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | AI badge | Header | `AI: auto` |
@@ -325,7 +408,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last run | Dashboard → **Last Coach Run** | A status and time (after the first run; "Never run" before that) |
-| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.1.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.1.1 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -347,6 +430,19 @@ You normally do **nothing** — just train and let Strava sync.
 ---
 
 ## Troubleshooting
+
+### Automated installer (Option A)
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `'npx' is not recognized` / `npx: command not found` | Node.js missing | Install the LTS from <https://nodejs.org>, reopen the terminal, retry. |
+| `Could not create an Apps Script project` | **Apps Script API disabled** for your account | Toggle it on at <https://script.google.com/home/usersettings>, wait a minute, retry. Or create a blank project at <https://script.google.com/home> and run with `-ScriptId <ID>`. |
+| Sign-in window never appears | Browser blocked the popup, or you're on SSH/remote | Re-run with `-UseNoLocalhostLogin` (`--no-localhost-login`) and paste the URL/code flow. |
+| `clasp login` succeeds but push says unauthorised | Signed into several Google accounts | Sign out of extras, or use `clasp logout` then `clasp login` and pick the deploying account. |
+| `EBUSY` / `EACCES` while npx downloads | Corporate proxy, antivirus or locked cache | Retry; or `npm cache clean --force`, then run again behind the proxy with `npm config set proxy ...`. |
+| `Could not read the deployment URL automatically` | clasp output changed or non-web deployment | Open the project → **Deploy → Manage deployments** → copy the `/exec` URL. |
+| Installer updated files but the live app looks old | You're on an older deployment version | Editor → **Deploy → Manage deployments → ✏️ → New version → Deploy**, then hard-refresh. |
+| `git status` shows `.clasp.json` | It shouldn't — the repo ignores it | Do **not** commit it. Check `.gitignore` still contains `.clasp.json`. |
 
 ### Installation & access
 
@@ -515,43 +611,57 @@ Strava / Hevy Pro ──► Load engine (TSS · HR-TRIMP · Strength RPE)
 ### Repository layout
 
 ```
-src/                 # paste this whole folder into Apps Script
+src/                 # the Apps Script project (rootDir for clasp)
   00_Core.gs         # config, dates, HTTP with retry, owner auth, migrations
   01_SetupAndAuth.gs # calendar provisioning, Strava OAuth, trigger
-  02_Providers.gs    # Strava/Hevy adapters, load strategies
-  03_CoachEngine.gs  # parsing, metadata, ACWR, gatekeeper, validators
-  04_AIRouter.gs     # Gemini discovery, fallback, JSON schemas
+  02_Providers.gs    # Strava/Hevy adapters, load strategies, sport volume
+  03_CoachEngine.gs  # parsing, metadata, ACWR/EWMA, gatekeeper, validators
+  04_AIRouter.gs     # Gemini discovery, fallback, JSON schemas, prompts
   05_CalendarRepo.gs # the only calendar writer + meta migration + digest
   06_Main.gs         # runDailyCoach orchestration + telemetry
   07_WebApp.gs       # doGet + guarded ui* endpoints
   99_Tests.gs        # built-in self-tests (run inside Apps Script)
   Index.html         # web app UI (must be named "Index")
   appsscript.json    # manifest: V8, scopes, pinned private web app
-tests/run-tests.js   # 12-suite Node harness (VM sandbox, mocked GAS APIs)
+install-appsscript.ps1  # one-command installer/updater (Windows)
+install-appsscript.cmd  # double-click wrapper for the PowerShell installer
+install-appsscript.sh   # one-command installer/updater (macOS/Linux)
+tests/run-tests.js        # 15-suite Node harness (VM sandbox, mocked GAS APIs)
 tests/check-ui-syntax.js  # compiles the inline UI script + a11y contract
-tests/secret-scan.js # fails on committed key-shaped strings
-docs/                # user guide, update guide, production readiness audit
+tests/check-docs.js       # doc links/anchors/required sections
+tests/check-installers.js # installer syntax + safety checks
+tests/secret-scan.js      # fails on committed key-shaped strings
+docs/                     # user guide, coaching review, update guide, audit
 ```
 
 ### Commands
 
 ```bash
-node tests/run-tests.js        # 12 suites: unit, integration, security, timezone
+node tests/run-tests.js        # 15 suites: unit, integration, security, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
 node tests/check-docs.js       # README/docs links, anchors and required sections
+node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell parser)
 node tests/secret-scan.js      # no secrets in the tree
 ```
 
-CI (`.github/workflows/test.yml`) runs all four on Node 20 across several host time zones, with pinned action SHAs and read-only permissions.
+CI (`.github/workflows/test.yml`) runs all five on Node 20 across several host time zones, with pinned action SHAs and read-only permissions.
 
-### Deploying from the CLI (optional)
+### Deploying / updating from the CLI
+
+The installer wraps this for you (Step 5 → Option A). Manual equivalent:
 
 ```bash
 npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.1.0"
+clasp deploy --description "v1.1.1"
+```
+
+Or run the installer non-interactively after the first sign-in:
+
+```powershell
+.\install-appsscript.ps1 -DryRun   # verify, then re-run without -DryRun
 ```
 
 ### Contributing

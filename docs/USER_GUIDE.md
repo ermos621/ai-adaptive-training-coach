@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.1.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.1.1)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
