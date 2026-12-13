@@ -274,5 +274,108 @@ function runSelfTests() {
   assert(!!legacyEv.getTag(Config.DEFAULTS.META_TAG_KEY), 'ensureMetaMigrated did not write the tag');
   assert(legacyEv.getDescription().indexOf(Config.DEFAULTS.META_DELIMITER) === -1, 'ensureMetaMigrated left the delimiter in the description');
 
+  // 16. Zones: Karvonen HR reserve + Coggan power
+  const hz = Coach.hrZones(185, 55);
+  assert(!!hz && hz.z1.min === 120 && hz.z5.max === 185, 'hrZones calculation wrong');
+  assert(hz.z2.max > hz.z1.max && hz.z4.min < hz.z5.min, 'hrZones not monotonic');
+  assert(Coach.hrZones(100, 95) === null, 'hrZones should reject an impossible reserve');
+  const pz = Coach.powerZones(250);
+  assert(!!pz && pz.z4.min === 228 && pz.z4.max === 263, 'powerZones calculation wrong');
+  assert(Coach.powerZones(0) === null, 'powerZones should be null without FTP');
+
+  // 17. Multisport comparison: a long ride must never mask a missed run
+  const plannedRun = {
+    id: 'p1', date: '2027-06-01', title: 'Easy 8km Run', desc: 'Target HR: <= 140 bpm',
+    meta: { isRest: false, sport: 'Run', targetKm: 8, targetMin: 48, hasGym: false, gymMin: 0, tier: 'SUPPORT', intensity: 'MODERATE', isLong: false, locked: false }
+  };
+  const crossSport = Coach.evaluateGatekeeper(
+    [plannedRun],
+    [{ name: 'Big Ride', type: 'Ride', sport: 'Ride', min: 90, km: 40, avgHR: 135, load: 120 }],
+    { evaluatedLoad: 120, acute7d: 300, chronicWeeklyAvg: 300, acwr: 1.0, daysTracked: 20 },
+    new Date(2027, 5, 1, 22), { phase: 'BUILD' }, {}
+  );
+  assert(crossSport.some(r => /Missed .*Run/i.test(r)), 'multisport: a ride masked a missed run');
+
+  // 18. Recovery weeks must not coach "missed" sessions
+  const recoveryReasons = Coach.evaluateGatekeeper(
+    [plannedRun], [],
+    { evaluatedLoad: 0, acute7d: 150, chronicWeeklyAvg: 300, acwr: 0.5, daysTracked: 20 },
+    new Date(2027, 5, 1, 22), { phase: 'POST_RACE_RECOVERY' }, {}
+  );
+  assert(recoveryReasons.length === 0, 'recovery week should not chase missed sessions');
+
+  // 19. Illness is reported and blocks HARD patches
+  const sickEv = Object.assign({}, plannedRun, { title: 'Easy 8km Run [SICK]' });
+  const sickReasons = Coach.evaluateGatekeeper(
+    [sickEv], [],
+    { evaluatedLoad: 0, acute7d: 300, chronicWeeklyAvg: 300, acwr: 1.0, daysTracked: 20 },
+    new Date(2027, 5, 1, 22), { phase: 'BUILD' }, {}
+  );
+  assert(sickReasons.some(r => /\[SICK\]/.test(r)), 'illness flag not reported');
+  const blockedByIllness = Coach.validatePatches(
+    [{ id: 'p1', action: 'update', newIntensity: 'HARD' }],
+    [sickEv], '2027-05-30', '2027-06-08', { blockHardUntil: '2027-06-04' }
+  );
+  assert(blockedByIllness.length === 0, 'HARD patch was not blocked during illness');
+
+  // 20. Plan validator: weekly progression clamped + rest days ensured
+  const mkDay = (offset, over) => Object.assign({
+    date: DateUtil.shift('2027-06-01', offset), title: 'Easy run', startHour: 7,
+    durationMin: 60, sport: 'Run', tier: 'SUPPORT', intensity: 'EASY', targetKm: 8, description: 'z2'
+  }, over || {});
+  const twoWeeks = [];
+  for (let i = 0; i < 7; i++) twoWeeks.push(mkDay(i, i === 6 ? { sport: 'Rest', durationMin: 30 } : {}));
+  for (let i = 7; i < 14; i++) twoWeeks.push(mkDay(i, { durationMin: 120 }));
+  const grown = Coach.validateGeneratedPlan(twoWeeks, '2027-06-01', 14, [], { phase: 'BASE_BUILD' });
+  const w1 = grown.slice(0, 7).filter(d => d.sport !== 'Rest').reduce((s, d) => s + d.durationMin, 0);
+  const w2 = grown.slice(7).filter(d => d.sport !== 'Rest').reduce((s, d) => s + d.durationMin, 0);
+  assert(w2 <= w1 * 1.15 + 10, 'weekly progression above 15% was not clamped (' + w1 + ' -> ' + w2 + ')');
+  assert(grown.filter(d => d.sport === 'Rest').length >= 2, 'rest days missing after validation');
+
+  // 21. 80/20: hard-heavy plans are rebalanced towards easy volume
+  const hardHeavy = [];
+  for (let i = 0; i < 7; i++) hardHeavy.push(mkDay(i, { intensity: 'HARD', tier: 'KEY', durationMin: 60 }));
+  const balanced = Coach.validateGeneratedPlan(hardHeavy, '2027-06-01', 7, [], { phase: 'BUILD' });
+  const totalMin = balanced.filter(d => d.sport !== 'Rest').reduce((s, d) => s + d.durationMin, 0);
+  const hardMin = balanced.filter(d => d.intensity === 'HARD').reduce((s, d) => s + d.durationMin, 0);
+  assert(totalMin > 0 && hardMin / totalMin <= 0.21, '80/20 distribution violated (' + hardMin + '/' + totalMin + ')');
+
+  // 22. Taper: no HARD work in the last three days before a race
+  const taperInput = [
+    mkDay(0, { title: 'Tempo intervals', intensity: 'HARD', tier: 'KEY' }),
+    mkDay(1, { title: 'Easy spin', sport: 'Ride', intensity: 'EASY' }),
+    mkDay(2, { title: 'Easy shakeout', intensity: 'EASY' })
+  ];
+  const tapered = Coach.validateGeneratedPlan(taperInput, '2027-06-01', 7, [], {
+    phase: 'TAPER', nextRace: { date: '2027-06-03', type: 'HalfMarathon', priority: 'A', daysAway: 2 }, raceWeek: true
+  });
+  assert(tapered.every(d => d.intensity !== 'HARD'), 'taper failed to remove HARD work near the race');
+
+  // 23. Race window: no HARD escalation or moves onto race day
+  const raceEv = {
+    id: 'race', date: '2027-06-10', title: '[RACE] City Half', desc: '',
+    meta: { isRest: false, sport: 'Run', targetKm: 21.1, targetMin: 90, hasGym: false, gymMin: 0, tier: 'KEY', intensity: 'HARD', locked: true, isLong: true }
+  };
+  const easyEv = {
+    id: 'e1', date: '2027-06-09', title: 'Easy 5km', desc: '',
+    meta: { isRest: false, sport: 'Run', targetKm: 5, targetMin: 30, hasGym: false, gymMin: 0, tier: 'SUPPORT', intensity: 'EASY', locked: false, isLong: false }
+  };
+  const raceWindowPatches = Coach.validatePatches([
+    { id: 'e1', action: 'update', newIntensity: 'HARD' },
+    { id: 'e1', action: 'update', newDate: '2027-06-10' }
+  ], [raceEv, easyEv], '2027-06-05', '2027-06-17', {});
+  assert(raceWindowPatches.length === 0, 'race-window HARD escalation or move was not blocked');
+
+  // 24. Load-quality metrics: EWMA ratio and Foster monotony
+  const flatHistory = [];
+  for (let i = 0; i < 28; i++) flatHistory.push({ d: DateUtil.shift('2027-06-28', -i), l: 100 });
+  const flatMetrics = Coach.computeACWRFromHistory(flatHistory, '2027-06-28');
+  assert(flatMetrics.monotony >= 9.9, 'constant load should look monotonous');
+  assert(Math.abs(flatMetrics.acwrEwma - 1) < 0.05, 'EWMA ACWR should be ~1 for a flat block');
+  const variedHistory = [];
+  for (let i = 0; i < 28; i++) variedHistory.push({ d: DateUtil.shift('2027-06-28', -i), l: i % 7 === 2 ? 240 : 60 });
+  assert(Coach.computeACWRFromHistory(variedHistory, '2027-06-28').monotony < flatMetrics.monotony, 'varied load should be less monotonous');
+  assert(typeof flatMetrics.deloadRecommended === 'boolean', 'deload recommendation flag missing');
+
   Logger.log('ALL SELF-TESTS PASSED!');
 }

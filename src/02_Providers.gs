@@ -340,6 +340,28 @@ const Providers = (() => {
   }
 
   /**
+   * Per-sport volume summary for the last N days, used by the dashboard and the AI prompt.
+   * @param {Array} activities normalized activities
+   * @returns {Object} e.g. { Run: {sessions, km, min}, Ride: {...}, Strength: {...} }
+   */
+  function summarizeSportVolume(activities) {
+    const out = {};
+    (activities || []).forEach(a => {
+      if (!a) return;
+      const fam = Coach.sportFamily(a.sport || a.type);
+      const bucket = out[fam] || (out[fam] = { sessions: 0, km: 0, min: 0 });
+      bucket.sessions += 1;
+      bucket.km += a.km || 0;
+      bucket.min += a.min || 0;
+    });
+    Object.keys(out).forEach(k => {
+      out[k].km = +out[k].km.toFixed(1);
+      out[k].min = Math.round(out[k].min);
+    });
+    return out;
+  }
+
+  /**
    * Extension point: providers may implement fetchReadiness(dateStr, ctx).
    * No provider implements it yet, so this returns {} and the coach treats readiness
    * as unavailable (it is only sent to the model when non-empty).
@@ -373,6 +395,7 @@ const Providers = (() => {
   return {
     fetchAllActivities,
     fetchReadinessSignals,
+    summarizeSportVolume,
     healthCheckAll,
     parseHevyStravaDescription,
     getStravaAccessToken,

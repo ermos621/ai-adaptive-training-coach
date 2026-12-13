@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.0.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.1.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -7,8 +7,14 @@ Instead of sending your whole workout history to an AI every day, this app split
 2. **Adaptive AI Coach (`auto` Gemini):** only wakes up on meaningful deviations (missed `KEY` sessions, >25% duration/distance gap, >8 bpm HR drift, `[TIRED]`/`[SORE]` tags, ACWR spikes), Sunday reviews, or when the next 7 days on `"Training"` are empty.
 
 ### Core Coaching Principles
-- **Priority tiers (`KEY`, `SUPPORT`, `RECOVERY`):** missed easy `SUPPORT` workouts are dropped — never crammed into tomorrow.
-- **Hard/easy guardrail:** a code-level validator rejects AI edits that stack two `HARD` days back-to-back or move `[RACE]`/`[LOCKED]` events.
+- **Priority tiers (`KEY`, `SUPPORT`, `RECOVERY`):** missed easy `SUPPORT` workouts are dropped — never crammed into tomorrow. Long sessions are `KEY` by duration but **easy** by intensity.
+- **Per-sport comparison:** the coach compares what was planned with what was uploaded for each sport separately, so a long ride can never "cover" a missed run, and the trigger tells you which sport was missed.
+- **80/20 distribution:** at least 80% of weekly endurance time is easy (Z1–Z2). If the AI proposes too much hard work, the code rebalances it to easy volume.
+- **Hard/easy guardrails:** a code-level validator rejects AI edits that stack `HARD` days, put hard work less than 48 h apart in the same sport, place hard work next to the long session, or move `[RACE]`/`[LOCKED]` events.
+- **Load ceilings:** weekly volume may grow at most 15% week-on-week, there is always at least one rest day per 7 days, and never more than 6 consecutive training days.
+- **Taper & race week:** taper length depends on race type (5K → ultra/triathlon). Nothing hard is scheduled in the last 3 days before a race, and the ±3-day race window cannot be changed by the AI.
+- **Illness:** `[SICK]` blocks hard sessions for 3 days in code, not just in the prompt.
+- **Deload awareness:** a 4th week should be a deload (−40–50% volume); the weekly review flags it and the model is instructed to plan it.
 - **Smart time window:** running before `17:00` (your project time zone) evaluates **yesterday** and adjusts **today + 6 days**; at/after `17:00` it evaluates **today** and adjusts **tomorrow + 6 days**.
 - **Owner-only edits:** the coach only touches events it created (they carry a `coach_meta` tag). Your own events are never deleted by the coach.
 
@@ -30,8 +36,17 @@ Instead of sending your whole workout history to an AI every day, this app split
 ## 3. Daily Power Tips
 - **Lock an event:** include `[RACE]` or `[LOCKED]` in the title/description.
 - **Ignore personal notes:** prefix non-training items on `"Training"` with `[NOTE]` or `[IGNORE]`.
-- **Report fatigue manually:** add `[TIRED]`, `[SORE]` or `[SICK]` to today's event before 10 PM to trigger an intensity dial-back.
+- **Report fatigue manually:** add `[TIRED]`, `[SORE]` or `[SICK]` to today's event before 10 PM. `[SICK]` also blocks hard sessions for the next 3 days.
 - **Health check:** press **Diagnostics** on the dashboard for version, time zone, trigger state, whether calendar metadata has been migrated, and the last run.
+- **Check your week:** the dashboard shows **This Week by Sport** (swim/ride/run/strength volume) plus ACWR, EWMA, monotony and strain.
+
+### Training zones (used by the AI)
+Open **Athlete Profile & AI** after setting Max HR, Resting HR and (optionally) FTP. The app computes:
+
+- **Heart rate (Karvonen, % of heart-rate reserve):** Z1 recovery 50–60%, Z2 aerobic 60–70%, Z3 tempo 70–80%, Z4 threshold 80–90%, Z5 VO2 90–100%.
+- **Cycling power (Coggan, % of FTP):** Z1 <55%, Z2 56–75%, Z3 76–90%, Z4 91–105%, Z5 106–120%, Z6 121–150%.
+
+The exact bpm/watt ranges are shown in the profile tab and passed to the coach, which is instructed to prescribe those ranges rather than inventing numbers. If your zones look wrong, fix Max/Resting HR or FTP — everything downstream depends on them.
 
 ## 4. Troubleshooting
 - **"This site can't be reached (localhost)" during Strava connect:** expected. Copy the full URL from the address bar and paste it into Step 2 of the UI.
@@ -51,6 +66,7 @@ Instead of sending your whole workout history to an AI every day, this app split
 | `TRAINING_CALENDAR_ID`, `CALENDAR_NAME` | Target calendar |
 | `USER_*`, `SCHEDULE_PREFS`, `LLM_MODEL`, `AUTO_MODEL_FALLBACK`, `INCLUDE_NUTRITION`, `NOTIFY_EMAIL_ON_EDIT` | Athlete profile & AI preferences |
 | `SEASON_RACES`, `COACH_MEMORY`, `LOAD_HISTORY_28D` | Coach state |
+| `SPORT_VOLUME_7D` | Per-sport volume for the last 7 days (dashboard + prompt context) |
 | `LAST_RUN_AT`, `LAST_RUN_STATUS`, `LAST_RUN_DETAIL`, `LAST_RUN_TOKENS`, `LAST_RUN_DURATION_MS` | Run telemetry shown on the dashboard |
 | `SCHEMA_VERSION`, `META_TAG_MIGRATION`, `TRIGGER_INSTALLED_AT`, `APP_VERSION` | Versioning & migration state |
 

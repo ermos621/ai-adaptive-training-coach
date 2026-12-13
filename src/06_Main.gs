@@ -6,6 +6,7 @@
  *  - every exit path records run telemetry (LAST_RUN_*) for the dashboard
  *  - work stops before the Apps Script 6-minute ceiling and reports cleanly
  *  - failures send an error email and rethrow (so the trigger shows as failed)
+ *  - one Strava window fetch supplies both the evaluated day and the 7-day sport volume
  */
 
 function recordRun_(props, status, detail, extra) {
@@ -55,6 +56,16 @@ function notifyRunError_(now, tz, err) {
   }
 }
 
+function athleteMetricsFor_(cfg) {
+  return {
+    maxHR: cfg.maxHR,
+    restingHR: cfg.restingHR,
+    ftpWatts: cfg.ftpWatts,
+    hrZones: Coach.hrZones(cfg.maxHR, cfg.restingHR),
+    powerZones: Coach.powerZones(cfg.ftpWatts)
+  };
+}
+
 function runDailyCoach() {
   const startedAt = Date.now();
   const props = PropertiesService.getScriptProperties();
@@ -102,13 +113,20 @@ function runDailyCoach() {
     const horizonEnd = toLocalMidnight(horizonEndStr);
     const ctx = { props, cfg };
 
-    const actuals = Providers.fetchAllActivities(evalStart, evalEnd, ctx);
+    // Single fetch: the last 7 days. The evaluated day is derived from it, and the same
+    // data gives the dashboard and the prompt the per-sport weekly volume.
+    const recent7 = Providers.fetchAllActivities(new Date(now.getTime() - 7 * 86400000), now, ctx);
+    const actuals = recent7.filter(a => a && a.startMs && a.startMs >= evalStart.getTime() && a.startMs < evalEnd.getTime());
+    const sportVolume = Providers.summarizeSportVolume(recent7);
+    try { props.setProperty('SPORT_VOLUME_7D', JSON.stringify(sportVolume)); } catch (_) {}
+
     const readiness = Providers.fetchReadinessSignals(evalDateStr, ctx);
     const hasReadiness = Object.keys(readiness).length > 0;
     const evalLoad = actuals.reduce((sum, a) => sum + a.load, 0);
     const acwr = Coach.updateAndComputeACWR(props, evalDateStr, evalLoad);
 
     const seasonCtx = Coach.getSeasonContext(props, horizonStartStr);
+    const athleteMetrics = athleteMetricsFor_(cfg);
     const evalPlanned = Coach.parseEvents(cal.getEvents(evalStart, toLocalMidnight(DateUtil.shift(evalDateStr, 1))), tz);
     const upcoming = Coach.parseEvents(cal.getEvents(horizonStart, horizonEnd), tz);
 
@@ -116,12 +134,14 @@ function runDailyCoach() {
       ensureBudget('plan generation');
       const gen = AIRouter.generatePlan({
         startDate: horizonStartStr, daysCount: Config.DEFAULTS.LOOKAHEAD_DAYS,
-        athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts }, includeNutrition: cfg.includeNutrition,
-        seasonContext: seasonCtx, loadMetrics: acwr, lastEvaluatedActuals: actuals,
+        athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
+        athleteMetrics: athleteMetrics, includeNutrition: cfg.includeNutrition,
+        seasonContext: seasonCtx, loadMetrics: acwr,
+        lastEvaluatedActuals: actuals, recentSportVolume: sportVolume,
         coachMemory: props.getProperty('COACH_MEMORY') || 'Continuing training.'
       }, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
-      const safeDays = Coach.validateGeneratedPlan(gen.days, horizonStartStr, Config.DEFAULTS.LOOKAHEAD_DAYS, actuals);
+      const safeDays = Coach.validateGeneratedPlan(gen.days, horizonStartStr, Config.DEFAULTS.LOOKAHEAD_DAYS, recent7, seasonCtx);
       ensureBudget('writing the generated plan');
       const res = CalendarRepo.writeGeneratedDays(cal, safeDays);
       if (gen.updatedMemory) props.setProperty('COACH_MEMORY', gen.updatedMemory.slice(0, 450));
@@ -140,16 +160,31 @@ function runDailyCoach() {
 
     ensureBudget('the AI adjustment');
     const aiPayload = {
-      evaluatedDate: evalDateStr, triggerReasons: triggers, athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts },
-      seasonContext: seasonCtx, loadMetrics: acwr, coachMemory: props.getProperty('COACH_MEMORY') || 'Baseline.',
-      evaluatedPlanned: evalPlanned.map(Coach.simplifyForLLM), evaluatedActual: actuals,
+      evaluatedDate: evalDateStr,
+      triggerReasons: triggers,
+      athleteGoals: cfg.goals,
+      schedulePrefs: cfg.schedulePrefs,
+      athleteMetrics: athleteMetrics,
+      seasonContext: seasonCtx,
+      loadMetrics: acwr,
+      recentSportVolume: sportVolume,
+      coachMemory: props.getProperty('COACH_MEMORY') || 'Baseline.',
+      evaluatedPlanned: evalPlanned.map(Coach.simplifyForLLM),
+      evaluatedActual: actuals,
       next7Days: upcoming.map(Coach.simplifyForLLM)
     };
     if (hasReadiness) aiPayload.readiness = readiness;
 
     const aiResult = AIRouter.adjustPlan(aiPayload, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
-    const safePatches = Coach.validatePatches(aiResult.patches, upcoming, horizonStartStr, horizonLastDayStr);
+    // Illness: no HARD work for the next few days, regardless of what the model proposes.
+    const illnessFlagged = triggers.some(t => /\[SICK\]/i.test(t));
+    const blockHardUntil = illnessFlagged ? DateUtil.shift(evalDateStr, Config.DEFAULTS.ILLNESS_BLOCK_DAYS) : null;
+
+    const safePatches = Coach.validatePatches(aiResult.patches, upcoming, horizonStartStr, horizonLastDayStr, {
+      seasonCtx: seasonCtx,
+      blockHardUntil: blockHardUntil
+    });
     ensureBudget('applying the AI patches');
     const logs = CalendarRepo.applyPatches(cal, safePatches, upcoming);
     if (aiResult.updatedMemory) props.setProperty('COACH_MEMORY', aiResult.updatedMemory.slice(0, 450));

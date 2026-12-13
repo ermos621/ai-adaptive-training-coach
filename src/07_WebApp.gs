@@ -33,6 +33,16 @@ function safeJsonArray(raw) {
   }
 }
 
+function safeJsonObject(raw) {
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    Logger.log('JSON object parse warning: ' + e.message);
+    return {};
+  }
+}
+
 function intInRange_(raw, fallback, limits, label) {
   if (raw === '' || raw === null || raw === undefined) return fallback;
   const n = parseInt(raw, 10);
@@ -144,10 +154,20 @@ function getDashboardState() {
     },
     races: safeJsonArray(props.getProperty('SEASON_RACES')),
     seasonCtx: Coach.getSeasonContext(props, todayStr),
+    sportVolume7d: safeJsonObject(props.getProperty('SPORT_VOLUME_7D')),
+    zones: {
+      hr: Coach.hrZones(cfg.maxHR, cfg.restingHR),
+      power: Coach.powerZones(cfg.ftpWatts)
+    },
     metrics: {
       acute7d: metrics.acute7d,
       chronicAvg: metrics.chronicWeeklyAvg,
       acwr: metrics.acwr,
+      acwrEwma: metrics.acwrEwma,
+      monotony: metrics.monotony,
+      strain: metrics.strain,
+      highAcwrStreakDays: metrics.highAcwrStreakDays,
+      deloadRecommended: !!metrics.deloadRecommended,
       daysTracked: metrics.daysTracked
     },
     coachMemory: props.getProperty('COACH_MEMORY') || 'No coach memory saved yet.',

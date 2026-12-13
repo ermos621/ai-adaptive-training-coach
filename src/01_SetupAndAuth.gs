@@ -134,16 +134,23 @@ function setupInitialPlan() {
 
   const recent7d = Providers.fetchAllActivities(new Date(now.getTime() - 7 * 86400000), now, { props, cfg });
   const seasonCtx = Coach.getSeasonContext(props, startStr);
+  const athleteMetrics = {
+    maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
+    hrZones: Coach.hrZones(cfg.maxHR, cfg.restingHR),
+    powerZones: Coach.powerZones(cfg.ftpWatts)
+  };
+  const sportVolume = Providers.summarizeSportVolume(recent7d);
 
   const generated = AIRouter.generatePlan({
     startDate: startStr,
     daysCount: Config.DEFAULTS.PLAN_BLOCK_DAYS,
     athleteGoals: cfg.goals,
-    athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts },
+    athleteMetrics: athleteMetrics,
     schedulePrefs: cfg.schedulePrefs,
     includeNutrition: cfg.includeNutrition,
     seasonContext: seasonCtx,
     recent7DaysActuals: recent7d,
+    recentSportVolume: sportVolume,
     coachMemory: props.getProperty('COACH_MEMORY') || 'Initial onboarding block.'
   }, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
@@ -151,7 +158,8 @@ function setupInitialPlan() {
     generated.days,
     startStr,
     Config.DEFAULTS.PLAN_BLOCK_DAYS,
-    recent7d
+    recent7d,
+    seasonCtx
   );
   const res = CalendarRepo.writeGeneratedDays(cal, safeDays);
   if (generated.updatedMemory) props.setProperty('COACH_MEMORY', generated.updatedMemory.slice(0, 450));

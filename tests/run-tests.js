@@ -305,6 +305,7 @@ function runSuite() {
           status: 200,
           body: [{
             id: 101, name: 'Morning Easy', sport_type: 'Run',
+            start_date: `${evalDateStr}T07:00:00Z`,
             moving_time: 1800, elapsed_time: 1800, distance: 5000, average_heartrate: 132
           }]
         };
@@ -447,9 +448,15 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.0.0');
+    assert.strictEqual(state.appVersion, '1.1.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
+    assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
+    assert.ok(state.zones.hr.z1.min > 0 && state.zones.hr.z5.max >= 180, 'HR zones look wrong');
+    assert.ok(typeof state.metrics.acwrEwma === 'number', 'dashboard must expose EWMA ACWR');
+    assert.ok(state.metrics.monotony !== undefined && state.metrics.strain !== undefined, 'dashboard must expose monotony/strain');
+    assert.strictEqual(typeof state.metrics.deloadRecommended, 'boolean');
+    assert.strictEqual(typeof state.sportVolume7d, 'object');
   });
 
   test('6. clearUnlockedFuture() keeps personal events and clears only coach events', () => {
@@ -499,7 +506,7 @@ function runSuite() {
     env.setFetchRouter((url) => {
       if (url.includes('strava.com/oauth/token')) return { status: 200, body: { access_token: 'acc_123', expires_in: 21600 } };
       if (url.includes('/athlete/activities')) {
-        return { status: 200, body: [{ id: 1, name: 'Morning Easy', sport_type: 'Run', moving_time: 1800, elapsed_time: 1800, distance: 5000, average_heartrate: 132 }] };
+        return { status: 200, body: [{ id: 1, name: 'Morning Easy', sport_type: 'Run', start_date: `${evalDateStr}T07:00:00Z`, moving_time: 1800, elapsed_time: 1800, distance: 5000, average_heartrate: 132 }] };
       }
       throw new Error(`Unexpected URL: ${url}`);
     });
@@ -513,9 +520,146 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', sandbox);
     assert.ok(state.lastRun, 'dashboard must expose lastRun');
     assert.strictEqual(state.lastRun.status, 'OK_ZERO_TOKENS');
+    assert.ok(propsStore.get('SPORT_VOLUME_7D'), 'per-sport weekly volume must be stored');
+    const volume = JSON.parse(propsStore.get('SPORT_VOLUME_7D'));
+    assert.ok(volume.Run && volume.Run.sessions === 1, 'weekly volume should count the run');
   });
 
-  test('8. web app endpoints reject a non-owner caller', () => {
+  test('8. multisport: a ride does not mask a missed run (AI is engaged)', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore, fetchCalls } = env;
+    seedKeys(propsStore);
+    freezeSandboxClock(sandbox);
+    const tz = 'Europe/London';
+    const todayStr = vm.runInContext(`DateUtil.format(new Date(), '${tz}')`, sandbox);
+    const isMorning = vm.runInContext(`DateUtil.hourInTz(new Date(), '${tz}') < 17`, sandbox);
+    const evalDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? -1 : 0})`, sandbox);
+    const nextDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? 0 : 1})`, sandbox);
+
+    const cal = sandbox.CalendarApp.createCalendar('Training');
+    const [ey, em, ed] = evalDateStr.split('-').map(Number);
+    cal.createEvent('Easy 8km Run', new Date(ey, em - 1, ed, 7, 0, 0), new Date(ey, em - 1, ed, 7, 45, 0), {
+      description: 'Target HR: <= 140 bpm'
+    });
+    const [ny, nm, nd] = nextDateStr.split('-').map(Number);
+    cal.createEvent('Easy 6km Run', new Date(ny, nm - 1, nd, 7, 0, 0), new Date(ny, nm - 1, nd, 7, 40, 0), {
+      description: 'Z2'
+    });
+
+    // Only a long ride was uploaded: the planned run did not happen.
+    env.setFetchRouter((url) => {
+      if (url.includes('strava.com/oauth/token')) return { status: 200, body: { access_token: 'acc_123', expires_in: 21600 } };
+      if (url.includes('/athlete/activities')) {
+        return {
+          status: 200,
+          body: [{
+            id: 55, name: 'Big Ride', sport_type: 'Ride', start_date: `${evalDateStr}T06:00:00Z`,
+            moving_time: 5400, elapsed_time: 5400, distance: 40000, average_heartrate: 135
+          }]
+        };
+      }
+      if (url.includes('/v1beta/models?')) {
+        return { status: 200, body: { models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }] } };
+      }
+      if (url.includes(':generateContent')) {
+        return {
+          status: 200,
+          body: { candidates: [{ content: { parts: [{ text: JSON.stringify({ coachNote: 'Missed run noted', updatedMemory: 'ok', patches: [] }) }] } }] }
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const res = vm.runInContext('runDailyCoach()', sandbox);
+    assert.strictEqual(res.status, 'ADJUSTED', 'a ride masked a missed run');
+    assert.ok(fetchCalls.some(c => c.url.includes(':generateContent')), 'AI should have been consulted');
+    assert.ok(res.triggers.some(t => /Missed .*Run/i.test(t)), 'trigger reasons should name the missed run, not the ride');
+  });
+
+  test('9. illness blocks HARD escalation patches', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    freezeSandboxClock(sandbox);
+    const tz = 'Europe/London';
+    const todayStr = vm.runInContext(`DateUtil.format(new Date(), '${tz}')`, sandbox);
+    const isMorning = vm.runInContext(`DateUtil.hourInTz(new Date(), '${tz}') < 17`, sandbox);
+    const evalDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? -1 : 0})`, sandbox);
+    const nextDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? 0 : 1})`, sandbox);
+
+    const cal = sandbox.CalendarApp.createCalendar('Training');
+    const [ey, em, ed] = evalDateStr.split('-').map(Number);
+    cal.createEvent('Easy 5km Run [SICK]', new Date(ey, em - 1, ed, 7, 0, 0), new Date(ey, em - 1, ed, 7, 30, 0), {
+      description: 'Target HR: <= 140 bpm'
+    });
+    const [ny, nm, nd] = nextDateStr.split('-').map(Number);
+    const tomorrow = cal.createEvent('Easy 8km', new Date(ny, nm - 1, nd, 7, 0, 0), new Date(ny, nm - 1, nd, 8, 0, 0), {
+      description: 'Easy aerobic'
+    });
+
+    env.setFetchRouter((url) => {
+      if (url.includes('strava.com/oauth/token')) return { status: 200, body: { access_token: 'acc_123', expires_in: 21600 } };
+      if (url.includes('/athlete/activities')) {
+        return {
+          status: 200,
+          body: [{ id: 77, name: 'Easy 5km', sport_type: 'Run', start_date: `${evalDateStr}T07:00:00Z`, moving_time: 1800, elapsed_time: 1800, distance: 5000, average_heartrate: 132 }]
+        };
+      }
+      if (url.includes('/v1beta/models?')) {
+        return { status: 200, body: { models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }] } };
+      }
+      if (url.includes(':generateContent')) {
+        return {
+          status: 200,
+          body: {
+            candidates: [{
+              content: {
+                parts: [{
+                  text: JSON.stringify({
+                    coachNote: 'Illness noted',
+                    updatedMemory: 'Athlete ill',
+                    patches: [{
+                      id: tomorrow.getId(),
+                      action: 'update',
+                      newTitle: 'Threshold 8km',
+                      newIntensity: 'HARD',
+                      newDescription: 'Threshold intervals'
+                    }]
+                  })
+                }]
+              }
+            }]
+          }
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const res = vm.runInContext('runDailyCoach()', sandbox);
+    assert.strictEqual(res.status, 'ADJUSTED');
+    assert.ok(res.triggers.some(t => /\[SICK\]/.test(t)), 'illness should be a trigger');
+    assert.strictEqual(tomorrow.getTitle(), 'Easy 8km', 'HARD patch should have been blocked during illness');
+    const meta = JSON.parse(tomorrow.getTag('coach_meta') || '{}');
+    assert.notStrictEqual(meta.intensity, 'HARD', 'illness block failed: event became HARD');
+  });
+
+  test('10. trainer guardrails are wired through the runtime (zones + EWMA + monotony)', () => {
+    const env = createMockEnv();
+    const { sandbox } = env;
+    const zones = vm.runInContext('Coach.hrZones(185, 55)', sandbox);
+    assert.strictEqual(zones.z1.min, 120);
+    assert.strictEqual(zones.z5.max, 185);
+    const power = vm.runInContext('Coach.powerZones(300)', sandbox);
+    assert.strictEqual(power.z4.min, 273);
+    const history = [];
+    for (let i = 0; i < 28; i++) history.push({ d: vm.runInContext(`DateUtil.shift('2027-06-28', ${-i})`, sandbox), l: 120 });
+    const metrics = vm.runInContext('Coach.computeACWRFromHistory(' + JSON.stringify(history) + ", '2027-06-28')", sandbox);
+    assert.ok(Math.abs(metrics.acwrEwma - 1) < 0.05, 'EWMA should be ~1 on constant load');
+    assert.ok(metrics.monotony >= 9.9, 'constant load should be maximally monotonous');
+    assert.strictEqual(metrics.highAcwrStreakDays >= 0, true);
+  });
+
+  test('11. web app endpoints reject a non-owner caller', () => {
     const env = createMockEnv();
     const { sandbox } = env;
     env.setActiveEmail('intruder@example.com');
@@ -526,7 +670,7 @@ function runSuite() {
     assert.throws(() => vm.runInContext('uiRunDailyCoach()', sandbox), /Not authorised/);
   });
 
-  test('9. AIRouter falls through a model-specific 400 to the next candidate', () => {
+  test('12. AIRouter falls through a model-specific 400 to the next candidate', () => {
     const env = createMockEnv();
     const { sandbox, propsStore } = env;
     propsStore.set('GEMINI_API_KEY', 'gkey');
@@ -563,7 +707,7 @@ function runSuite() {
     assert.strictEqual(generateCalls, 2, 'should try both models before succeeding');
   });
 
-  test('10. AIRouter aborts immediately when the API key itself is rejected', () => {
+  test('13. AIRouter aborts immediately when the API key itself is rejected', () => {
     const env = createMockEnv();
     const { sandbox, propsStore } = env;
     propsStore.set('GEMINI_API_KEY', 'badkey');
@@ -587,7 +731,7 @@ function runSuite() {
     assert.strictEqual(generateCalls, 1, 'must not retry other models with a rejected key');
   });
 
-  test('11. appsscript.json is valid JSON and pins private web app access', () => {
+  test('14. appsscript.json is valid JSON and pins private web app access', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'appsscript.json'), 'utf8'));
     assert.strictEqual(manifest.runtimeVersion, 'V8');
     assert.strictEqual(manifest.webapp.access, 'MYSELF');
@@ -595,7 +739,7 @@ function runSuite() {
     assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/calendar'));
   });
 
-  test('12. morning/evening split is derived in the script time zone (17:00 boundary)', () => {
+  test('15. morning/evening split is derived in the script time zone (17:00 boundary)', () => {
     const env = createMockEnv();
     const { sandbox } = env;
     // 16:30 and 17:30 UTC are 16:30 / 17:30 in London (GMT): either side of the cutoff.

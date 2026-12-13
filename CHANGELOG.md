@@ -3,12 +3,57 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-13
+"Multisport 10/10" coaching release. The engine was reviewed by a multisport coach against the
+original design template and the evidence base for load management, periodisation and taper.
+Full write-up: [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md).
+
+### Fixed (coaching correctness)
+- **Cross-sport masking.** Planned-vs-actual comparisons aggregated every endurance sport, so a
+  40 km ride could "cover" a missed 8 km run. Comparison is now per sport family (Run, Ride, Swim,
+  Row, Strength), and the trigger names the sport that was missed.
+- **Recovery weeks were over-coached.** `POST_RACE_RECOVERY` / `POST_ULTRA_OR_MARATHON_RECOVERY`
+  no longer chase "missed session" triggers; only safety signals (illness, load spikes) fire.
+  Taper now flags over-reaching only, not missed easy volume.
+- **Race days were compared like training days.** `[RACE]` events are exempt from plan-vs-actual
+  rules, and `[LOCKED]` (a protected session) no longer disables the comparison.
+- **Long easy sessions were mis-tagged as intensity work**, breaking hard/easy spacing and the
+  80/20 check. Long is now KEY-by-duration but EASY-by-intensity.
+
+### Added (coaching science)
+- **Training zones:** Karvonen HR zones (Z1–Z5) from max/resting HR and Coggan power zones from
+  FTP, shown in the UI and handed to the model as authoritative ranges.
+- **Load-quality metrics:** EWMA ACWR, Foster monotony, strain, and a consecutive-high-ACWR
+  streak that feeds a deload recommendation into the weekly review.
+- **Enforced plan guardrails** (previously prompt-only): weekly volume growth ≤15%, ≥1 rest day
+  per 7 days, ≤6 consecutive training days, ≤3 HARD sessions/week, ≥48 h between same-sport hard
+  work, no HARD adjacent to the long session, long-session caps, 80/20 rebalancing, taper and
+  recovery-phase intensity rules.
+- **Race protection:** a ±3-day race window is untouchable by AI patches (no moves, deletes or
+  new HARD work), the AI can no longer create `[RACE]`/`[LOCKED]` titles, and race-type-aware
+  taper lengths (5K → ultra, B-race factor).
+- **Illness handling:** `[SICK]` blocks HARD patches for 3 days server-side, independent of the
+  model's proposal.
+- **Multisport context:** `primarySport` and `raceWeek` in the season context; prompts now cover
+  triathlon bricks, swim frequency, strength placement and "preserve the long session".
+- **Per-sport weekly volume** (7 days) surfaced on the dashboard and passed to both prompts.
+
 ### Changed
-- README rewritten as a complete zero-to-hero installation guide: prerequisites, Strava API app,
-  Gemini key, manifest/time-zone setup, per-file copy instructions, deployment settings,
-  the OAuth "localhost" step, first plan, nightly automation, verification checklist,
-  troubleshooting matrix, FAQ, updating, uninstalling, privacy and developer notes.
+- `runDailyCoach()` uses **one** Strava window fetch (7 days) to derive both the evaluated day and
+  the per-sport volume, instead of a second call.
+- Plan validation runs before writing and may demote or rebalance unsafe generated sessions
+  instead of only rejecting patches.
+- README rewritten as a complete zero-to-hero installation guide (prerequisites, file-by-file
+  copy instructions, OAuth localhost walkthrough, verification checklist, troubleshooting, FAQ,
+  updating, uninstalling, privacy).
+- Test coverage: 24 built-in self-test blocks and 15 Node suites, including new domain tests for
+  cross-sport comparison, recovery suppression, illness blocking, taper, 80/20, weekly
+  progression, zones, race-window protection and load-quality metrics.
+
+### Documentation
+- New `docs/COACHING_REVIEW.md`: trainer scorecard (before → after), evidence rationale for the
+  defaults, and explicit limitations.
+- `docs/UPDATE.md` covers the v1.1.0 upgrade (no data migration required).
 
 ## [1.0.0] - 2026-12-13
 Production-readiness release. Fixes a data-loss bug, closes the web-app authorisation gap,

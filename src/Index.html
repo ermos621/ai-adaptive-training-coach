@@ -95,6 +95,10 @@
           <div class="stat-label">Coach Rolling Memory</div>
           <div class="muted" id="statMemory">Loading...</div>
         </div>
+        <div class="card">
+          <div class="stat-label">This Week by Sport (7d)</div>
+          <div class="muted" id="statVolume" style="margin-top:6px">No sessions logged yet.</div>
+        </div>
       </div>
 
       <div class="card">
@@ -187,6 +191,12 @@
         <div class="btn-row">
           <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save Profile</button>
         </div>
+      </div>
+
+      <div class="card">
+        <strong>Training Zones</strong>
+        <div class="muted">Derived from the Max/Resting HR and FTP above. The AI is instructed to prescribe these exact ranges.</div>
+        <div id="zonesTable" style="margin-top:10px"></div>
       </div>
     </div>
 
@@ -311,10 +321,18 @@
       const acwrEl = document.getElementById('statAcwr');
       acwrEl.textContent = isFinite(acwr) ? acwr.toFixed(2) : String(s.metrics.acwr);
       acwrEl.className = 'stat-val ' + (acwr > 1.35 ? 'danger' : (acwr < 0.8 ? 'warn' : 'ok'));
+      const extras = [];
+      if (isFinite(Number(s.metrics.acwrEwma))) extras.push('EWMA ' + Number(s.metrics.acwrEwma).toFixed(2));
+      if (isFinite(Number(s.metrics.monotony))) extras.push('monotony ' + Number(s.metrics.monotony));
+      if (isFinite(Number(s.metrics.strain))) extras.push('strain ' + Number(s.metrics.strain));
+      if (s.metrics.deloadRecommended) extras.push('deload advised');
       document.getElementById('statLoadDetail').textContent =
-        '7d load: ' + s.metrics.acute7d + ' | 28d avg: ' + s.metrics.chronicAvg + ' (' + s.metrics.daysTracked + 'd tracked)';
+        '7d load: ' + s.metrics.acute7d + ' | 28d avg: ' + s.metrics.chronicAvg +
+        ' (' + s.metrics.daysTracked + 'd tracked)' + (extras.length ? ' · ' + extras.join(' · ') : '');
 
       document.getElementById('statMemory').textContent = s.coachMemory;
+      renderSportVolume(s.sportVolume7d || {});
+      renderZones(s.zones || {});
 
       renderLastRun(s.lastRun);
       renderUpcoming(s.upcoming7Days || []);
@@ -442,6 +460,48 @@
       document.getElementById('keyStravaId').placeholder = s.secretsSet.stravaClient ? 'Saved \u2713 (enter to replace)' : 'e.g. 123456';
       document.getElementById('keyStravaSecret').placeholder = s.secretsSet.stravaClient ? 'Saved \u2713 (enter to replace)' : '........';
       document.getElementById('keyHevy').placeholder = s.secretsSet.hevy ? 'Saved \u2713 (Hevy Pro active)' : 'Optional UUID key';
+    }
+
+    function renderSportVolume(volume) {
+      const el = document.getElementById('statVolume');
+      const order = ['Swim', 'Ride', 'Run', 'Row', 'Strength', 'Mobility'];
+      const parts = order.filter(k => volume[k] && volume[k].sessions).map(k => {
+        const v = volume[k];
+        const qty = (k === 'Strength' || k === 'Mobility' || !v.km)
+          ? v.min + ' min'
+          : v.km + ' km';
+        return escapeHtml(k) + ' ' + qty + ' (' + v.sessions + 'x)';
+      });
+      el.textContent = parts.length ? parts.join(' · ') : 'No sessions logged in the last 7 days.';
+    }
+
+    function zoneRow(label, range, unit) {
+      if (!range) return '';
+      return '<div class="race-row" style="padding:6px 10px"><span>' + escapeHtml(label) + '</span>' +
+        '<span class="muted">' + range.min + '&ndash;' + range.max + ' ' + unit + '</span></div>';
+    }
+
+    function renderZones(zones) {
+      const el = document.getElementById('zonesTable');
+      const hr = zones.hr;
+      const pw = zones.power;
+      if (!hr && !pw) {
+        el.innerHTML = '<p class="muted">Set Max HR, Resting HR (and FTP for cycling) and save the profile to see your zones.</p>';
+        return;
+      }
+      let html = '';
+      if (hr) {
+        html += '<div class="muted" style="margin-bottom:6px"><strong>Heart rate</strong> — ' + escapeHtml(hr.method) + ' (max ' + hr.maxHR + ', resting ' + hr.restingHR + ')</div>';
+        html += zoneRow('Z1 recovery', hr.z1, 'bpm') + zoneRow('Z2 aerobic', hr.z2, 'bpm') +
+          zoneRow('Z3 tempo', hr.z3, 'bpm') + zoneRow('Z4 threshold', hr.z4, 'bpm') + zoneRow('Z5 VO2', hr.z5, 'bpm');
+      }
+      if (pw) {
+        html += '<div class="muted" style="margin:10px 0 6px"><strong>Cycling power</strong> — ' + escapeHtml(pw.method) + ' (FTP ' + pw.ftpWatts + 'W)</div>';
+        html += zoneRow('Z1 active recovery', pw.z1, 'W') + zoneRow('Z2 endurance', pw.z2, 'W') +
+          zoneRow('Z3 tempo', pw.z3, 'W') + zoneRow('Z4 threshold', pw.z4, 'W') +
+          zoneRow('Z5 VO2', pw.z5, 'W') + zoneRow('Z6 anaerobic', pw.z6, 'W');
+      }
+      el.innerHTML = html;
     }
 
     function timeAgo(iso) {

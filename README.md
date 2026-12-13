@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.0.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.1.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -190,7 +190,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.0.0`
+   - **Description:** `v1.1.0`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -315,9 +315,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.0.0 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.1.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.0.0)" |
+| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.1.0)" |
 | 4 | APIs | Dashboard → **Verify Setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | AI badge | Header | `AI: auto` |
@@ -325,7 +325,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last run | Dashboard → **Last Coach Run** | A status and time (after the first run; "Never run" before that) |
-| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.0.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.1.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -389,7 +389,7 @@ You normally do **nothing** — just train and let Strava sync.
 | Calendar created but no events | Every target day already had events | Clear personal events from those days, or change the plan start. |
 | Workouts appear on the wrong day / wrong hour | Time zone mismatch | Set **Project Settings → Time Zone** to your real zone (and update `appsscript.json` `timeZone` if you want the repo copy to match), then regenerate. |
 | Session disappeared | You or the coach cleared it | **Last Coach Run** shows what happened; regenerate the plan. |
-| Personal event got deleted | Should not happen in v1.0.0 (only coach events are deletable) | Check the app version in the footer; if it isn't `v1.0.0`, update. |
+| Personal event got deleted | Should not happen from v1.0.0 onwards (only coach events are deletable) | Check the app version in the footer; if it is older than `v1.0.0`, update. |
 
 ### Automation & email
 
@@ -497,8 +497,16 @@ Strava / Hevy Pro ──► Load engine (TSS · HR-TRIMP · Strength RPE)
 
 - **Deterministic first:** a code-level gatekeeper decides whether the AI is even needed. Most days it isn't.
 - **Time-aware:** before 17:00 it evaluates yesterday (late watch syncs), after 17:00 it evaluates today.
-- **Season-aware:** Base → Build → Peak → Taper → Post-Race, driven by the races you add.
+- **Season-aware:** Base → Build → Peak → Taper → Post-Race, driven by the races you add. Taper length scales with race type (5K → ultra/triathlon), and race week is protected from AI edits.
+- **Multisport-correct:** planned vs actual is compared **per sport**, so a long ride can never hide a missed run. Triathlon plans get swim/bike/run/brick sessions.
+- **Science-backed guardrails, enforced in code:** 80/20 intensity distribution, ≤3 hard sessions/week, ≥48 h between same-sport hard work, +15% weekly load ceiling, rest day every 7 days, long-session caps, and no hard work in the last 3 days before a race.
+- **Zones from your own data:** Karvonen HR zones and Coggan power zones are computed from your max/resting HR and FTP, then prescribed exactly.
+- **Illness-aware:** `[SICK]` blocks hard sessions for 3 days regardless of what the AI proposes.
 - **Self-healing:** the model router discovers available free Gemini models, falls back across them, and reports failures instead of silently skipping.
+
+> **Not medical advice.** This is a training *planning* aid. It does not know your injuries,
+> medical history, medication or pregnancy status, and it does not replace a qualified coach or
+> clinician. Stop and seek advice if a session causes pain, dizziness or unusual breathlessness.
 
 ---
 
@@ -543,7 +551,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.0.0"
+clasp deploy --description "v1.1.0"
 ```
 
 ### Contributing
@@ -556,6 +564,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | Document | What's in it |
 |---|---|
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
+| [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |
 | [`SECURITY.md`](SECURITY.md) | Threat model, controls, residual risks, disclosure policy |

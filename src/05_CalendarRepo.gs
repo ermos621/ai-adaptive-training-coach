@@ -51,6 +51,7 @@ const CalendarRepo = (() => {
       targetMaxHR: (isRest || isStrengthOnly) ? null : (d.targetMaxHR || null),
       tier: isRest ? 'RECOVERY' : d.tier,
       intensity: isRest ? 'EASY' : d.intensity,
+      isLong: isRest ? false : (!!d.isLong || /long/i.test(String(d.title || '')) || (d.durationMin || 0) >= Config.DEFAULTS.LONG_SESSION_MIN),
       locked: !!d.locked,
       managed: true
     };

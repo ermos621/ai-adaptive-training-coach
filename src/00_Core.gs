@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -27,6 +27,14 @@ const Config = (() => {
     // Guardrails on AI-generated calendar text.
     MAX_TITLE_LEN: 120,
     MAX_DESC_LEN: 4000,
+    // --- coaching guardrails (v1.1.0 multisport pass) ---
+    HARD_MAX_PER_WEEK: 3,
+    EASY_INTENSITY_SHARE_MIN: 0.8,
+    WEEK_LOAD_GROWTH_MAX: 1.15,
+    MAX_CONSECUTIVE_TRAINING_DAYS: 6,
+    RACE_PROTECT_DAYS: 3,
+    ILLNESS_BLOCK_DAYS: 3,
+    LONG_SESSION_MIN: 120,
     PROFILE_LIMITS: {
       maxHR: [120, 230],
       restingHR: [30, 100],
