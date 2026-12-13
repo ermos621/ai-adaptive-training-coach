@@ -7,7 +7,10 @@
 
 ## Running the tests
 ```bash
-node tests/run-tests.js
+node tests/run-tests.js        # 12 suites (unit, integration, security, timezone)
+node tests/check-ui-syntax.js  # inline web-app JS + accessibility contract
+node tests/check-docs.js       # README/docs links, anchors, required sections
+node tests/secret-scan.js      # fails on committed key-shaped strings
 ```
 The harness loads every `src/*.gs` file into a VM sandbox with mocked GAS services and runs
 12 suites: the built-in `runSelfTests()`, the 0-token gatekeeper path, the AI patch path,

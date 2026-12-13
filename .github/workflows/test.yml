@@ -41,5 +41,8 @@ jobs:
       - name: Secret scan
         run: node tests/secret-scan.js
 
+      - name: Documentation links & required sections
+        run: node tests/check-docs.js
+
       - name: GAS sandbox & integration tests
         run: node tests/run-tests.js

@@ -1,48 +1,566 @@
 # 🏃‍♂️ AI Adaptive Training Coach
 
-> **Release:** `v1.0.0` — production-ready, private, single-user deployment
-> **Runtime:** Google Apps Script (V8) · **Data:** your own Google Calendar · **Keys:** your own script properties
+**A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-A zero-server, token-optimised adaptive training coach built on **Google Apps Script + Google Calendar**. Syncs workouts from **Strava** (Suunto, Garmin, Coros, Apple Watch, Wahoo, **Free Hevy**), optionally **Hevy Pro**, computes universal load and a **28-day ACWR**, and builds or adjusts your `"Training"` calendar using the free **Google Gemini** models.
+> **Release:** `v1.0.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
-## Highlights
-- **Self-setup calendar:** creates a `"Training"` Google Calendar on first run (reuses yours if it already exists).
-- **Free Hevy + watch sync:** extracts sets, reps, kg and RPE from Free Hevy → Strava uploads, plus optional Hevy Pro API support.
-- **~95% token savings:** a deterministic JavaScript gatekeeper plus local 28-day ACWR maths means normal days spend **0 AI tokens**.
-- **Built-in private web UI:** configure keys, connect Strava, add goal races and manage plans from phone or desktop.
-- **Runs unattended:** a 10 PM trigger adapts the plan nightly; the dashboard shows the last run, its status and whether it is stale.
-- **Private by construction:** the manifest pins `Execute as: Me` / `Who has access: Only myself`, and every server endpoint additionally verifies the caller is the owner.
+You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
-## 5-Minute Quick Start
-1. Open [script.google.com](https://script.google.com) → **New Project**.
-2. **Project Settings** → check **Show `appsscript.json` manifest file** and set the **Time Zone** to your local zone (not `Etc/UTC`).
-3. Copy every file from `src/` into your project (`appsscript.json`, all `.gs` files, and `Index.html` as an HTML file named `Index`).
-4. **Deploy → New deployment → Web app**:
-   - **Execute as:** `Me`
-   - **Who has access:** `Only myself`
-5. Open the web app URL:
-   - **API Connections** → save your free [Google AI Studio](https://aistudio.google.com) key and [Strava API](https://www.strava.com/settings/api) keys (callback domain `localhost`), then connect Strava.
-   - **Dashboard** → **Verify Setup** → **Generate 14-Day Plan** → **Enable 10 PM Auto-Sync**.
-6. Confirm the dashboard shows `Auto-sync: 10 PM ON` and a **last run** time; tomorrow's workouts should be on your `Training` calendar.
+---
 
-📖 **Full manual & troubleshooting:** [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)
-⬆️ **Updating an existing install:** [`docs/UPDATE.md`](docs/UPDATE.md)
-🔒 **Security model:** [`SECURITY.md`](SECURITY.md)
+## Table of contents
 
-## Requirements
-- A Google account (personal Gmail works).
-- A Strava account and a Strava API application. Strava requires an active subscription for Standard Tier API apps.
-- A free Google Gemini API key.
-- Nothing else: no servers, no npm dependencies, no build step.
+1. [What you get](#1-what-you-get)
+2. [Before you start (accounts & 15-minute prep)](#2-before-you-start)
+3. [Step 1 — Create your Strava API application](#step-1--create-your-strava-api-application)
+4. [Step 2 — Create your free Gemini API key](#step-2--create-your-free-gemini-api-key)
+5. [Step 3 — Create your Google Apps Script project](#step-3--create-your-google-apps-script-project)
+6. [Step 4 — Configure the project (time zone + manifest)](#step-4--configure-the-project-time-zone--manifest)
+7. [Step 5 — Add the 11 code files](#step-5--add-the-11-code-files)
+8. [Step 6 — Deploy the private web app](#step-6--deploy-the-private-web-app)
+9. [Step 7 — Connect your API keys](#step-7--connect-your-api-keys)
+10. [Step 8 — Connect Strava (the localhost step, explained)](#step-8--connect-strava-the-localhost-step-explained)
+11. [Step 9 — Build your first plan](#step-9--build-your-first-plan)
+12. [Step 10 — Turn on the nightly coach](#step-10--turn-on-the-nightly-coach)
+13. [Final verification checklist](#final-verification-checklist)
+14. [Everyday use](#everyday-use)
+15. [Troubleshooting (symptom → fix)](#troubleshooting)
+16. [FAQ](#faq)
+17. [Updating to a new version](#updating-to-a-new-version)
+18. [Uninstall / clean up](#uninstall--clean-up)
+19. [Privacy & security](#privacy--security)
+20. [How it works (for the curious)](#how-it-works)
+21. [For developers (tests, CI, structure)](#for-developers)
 
-## Development
-```bash
-node tests/run-tests.js      # 12 suites: unit, integration, security, timezone
+---
+
+## 1. What you get
+
+After the walkthrough you will have:
+
+- A **private web app URL** (only your Google account can open it) with four tabs: **Dashboard**, **Season & Races**, **Athlete Profile & AI**, **API Connections**.
+- A **`Training` Google Calendar** the coach owns and edits automatically.
+- **Every night at 10 PM** (your time zone): the coach checks what you actually did on Strava, compares it with what was planned, and adjusts the next 7 days. If you stayed on plan, it spends **0 AI tokens** and does nothing.
+- A **last-run panel**, so you can always see that the nightly robot ran (and whether it was stale).
+
+> **Important:** this is a **single-user, bring-your-own-project** app. Each person installs their own copy in their own Google account. There is no shared server and nobody else can see your data.
+
+---
+
+## 2. Before you start
+
+### What you need
+
+| Requirement | Details |
+|---|---|
+| Google account | Personal Gmail works. Used for Apps Script, Calendar and the Gemini key. |
+| Strava account | With workouts, and (usually) an **active Strava subscription** to create an API application. If the API page refuses you, see [Troubleshooting](#troubleshooting). |
+| A browser | Chrome, Edge, Firefox or Safari on desktop. **Do the installation on a computer**, not a phone — copying files is much easier. |
+| Time | ~20–30 minutes, including Google's consent screens. |
+| Optional | Hevy account (free or Pro) for strength-session details; Garmin/Coros/Suunto/Apple Watch/Wahoo all reach the coach through Strava. |
+
+### What you do **not** need
+
+- No server, no hosting, no Docker, no database.
+- No npm install, no build step, no coding.
+- No credit card (Gemini free tier + Apps Script free tier).
+
+### The one thing that confuses everyone (read this now)
+
+Strava's OAuth flow sends your browser to `http://localhost/exchange_token?...`, and because nothing is running on your computer, **your browser shows an error page**. That is expected and correct. You will **copy the URL from the address bar** and paste it back into the app. Step 8 walks you through it.
+
+---
+
+## Step 1 — Create your Strava API application
+
+1. Sign in at <https://www.strava.com>.
+2. Go to <https://www.strava.com/settings/api>.
+3. If Strava asks you to join a developer programme / confirm a subscription, follow the prompts.
+4. Fill the form:
+   - **Application Name:** anything, e.g. `AI Training Coach`
+   - **Category:** `Training`
+   - **Club:** leave empty
+   - **Website:** anything, e.g. `https://www.strava.com`
+   - **Application Description:** anything, e.g. `Private personal training coach`
+   - **Authorization Callback Domain:** `localhost` ← **exactly this, nothing else.** No `http://`, no slash, no port.
+5. Tick the terms box and click **Create**.
+6. On the page that appears, copy and keep these two values somewhere safe:
+   - **Client ID** — a number, e.g. `123456`
+   - **Client Secret** — a long string (click **Show** if hidden)
+
+> These are your app's credentials. Treat them like a password. The coach stores them only in your own Apps Script project.
+
+---
+
+## Step 2 — Create your free Gemini API key
+
+1. Go to <https://aistudio.google.com> and sign in with the **same Google account** you will use for the rest of this guide.
+2. Click **Get API key** (or **API keys** in the left sidebar) → **Create API key**.
+3. If asked, let it create/choose a Google Cloud project — the default is fine.
+4. Copy the key. It starts with `AIza...`.
+
+> Free tier is enough: the coach only calls Gemini when something actually deviates from your plan. Normal days use **zero** AI calls.
+>
+> **Privacy note:** prompts contain workout summaries and are sent to Google's Gemini API. Free-tier prompts may be used by Google to improve their models (per Gemini API terms). If that is unacceptable, use a paid key/plan or don't install.
+
+---
+
+## Step 3 — Create your Google Apps Script project
+
+1. Go to <https://script.google.com/home>.
+2. Click **New project** (top left).
+3. The editor opens a project called **Untitled project**. Click the title at the top and rename it to **AI Adaptive Training Coach**.
+4. Leave this browser tab open — you'll add files here.
+
+> **Is this the same as "Google Apps Script"?** Yes. You are creating a personal script project that runs inside your Google account. Nobody else can see or edit it unless you share it.
+
+---
+
+## Step 4 — Configure the project (time zone + manifest)
+
+1. In the Apps Script editor, click **Project Settings** (the gear icon ⚙ in the left sidebar).
+2. **Time zone:** choose your real local time zone (e.g. `Europe/London`, `America/New_York`, `Australia/Sydney`).
+   - This drives the 10 PM nightly run and the "morning vs evening" evaluation cutoff. Do **not** leave it as `Etc/UTC` unless that genuinely is your zone — the app will warn you.
+3. **Show appsscript.json manifest file in editor:** tick this checkbox.
+4. Click the **Editor** icon (`<>`) to go back to the code view. You should now see `appsscript.json` in the file list on the left.
+
+---
+
+## Step 5 — Add the 11 code files
+
+You are copying the contents of the repo's `src/` folder into your project. There are **11 files**: 10 scripts and 1 HTML page, plus the manifest.
+
+### 5.0 Get the files
+
+- **Easiest (no git):** open <https://github.com/ermos621/ai-adaptive-training-coach> → green **Code** button → **Download ZIP** → unzip → open the `src` folder.
+- **With git:** `git clone https://github.com/ermos621/ai-adaptive-training-coach.git` then open `src/`.
+
+### 5.1 The file list (copy all of them)
+
+| File in `src/` | Type to create in the editor | Editor name you type | Purpose |
+|---|---|---|---|
+| `00_Core.gs` | Script | `00_Core` | Config, dates, HTTP, owner check |
+| `01_SetupAndAuth.gs` | Script | `01_SetupAndAuth` | Calendar setup, Strava OAuth, trigger |
+| `02_Providers.gs` | Script | `02_Providers` | Strava + Hevy + load maths |
+| `03_CoachEngine.gs` | Script | `03_CoachEngine` | Parsing, ACWR, guardrails |
+| `04_AIRouter.gs` | Script | `04_AIRouter` | Gemini model discovery & calls |
+| `05_CalendarRepo.gs` | Script | `05_CalendarRepo` | Calendar writes, digest email |
+| `06_Main.gs` | Script | `06_Main` | The nightly run |
+| `07_WebApp.gs` | Script | `07_WebApp` | Web app endpoints |
+| `99_Tests.gs` | Script | `99_Tests` | Built-in self-tests |
+| `Index.html` | **HTML** | `Index` | The web app UI |
+| `appsscript.json` | *(already exists)* | `appsscript.json` | Manifest & permissions |
+
+> **Names matter.** The editor adds `.gs` / `.html` automatically — type the name **without** the extension. The HTML file **must** be called `Index` (the server looks it up by that exact name).
+> The numeric prefixes are only for ordering/readability; keep them so your editor matches this guide.
+
+### 5.2 Create the script files
+
+1. The project starts with a file called **`Code.gs`**. You can **delete it** (⋮ menu → **Delete**) or rename it to `00_Core` (⋮ → **Rename**).
+2. Click **＋** next to **Files** → **Script**.
+3. Type the name (`00_Core`), press Enter.
+4. Open `00_Core.gs` from your downloaded folder in any text editor, select **all** of it (Ctrl+A), copy, and paste it into the Apps Script editor.
+5. Press **Ctrl+S** (⌘+S on Mac) to save.
+6. Repeat for the remaining eight `.gs` files (`01_…` through `07_…`, then `99_Tests`).
+
+### 5.3 Create the HTML file
+
+1. Click **＋** → **HTML**.
+2. Type `Index` as the name (the editor adds `.html`).
+3. Paste the entire contents of `src/Index.html`, then **Ctrl+S**.
+
+> If you paste HTML into a *Script* file by mistake, you'll see a red syntax error. Delete the file and recreate it as **HTML**.
+
+### 5.4 Replace the manifest
+
+1. Click **`appsscript.json`** in the file list.
+2. Replace **all** of its contents with the contents of `src/appsscript.json`.
+3. **Ctrl+S** to save.
+
+It must contain `"webapp"` and `"oauthScopes"` — if your editor shows a red error, you pasted invalid JSON (usually a missing `}`). Undo and paste again cleanly.
+
+### 5.5 Sanity check before deploying
+
+Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Providers.gs`, `03_CoachEngine.gs`, `04_AIRouter.gs`, `05_CalendarRepo.gs`, `06_Main.gs`, `07_WebApp.gs`, `99_Tests.gs`, `Index.html`, `appsscript.json`.
+
+---
+
+## Step 6 — Deploy the private web app
+
+1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
+2. Click the **gear icon** next to "Select type" → choose **Web app**.
+3. Fill in:
+   - **Description:** `v1.0.0`
+   - **Execute as:** `Me` ← required
+   - **Who has access:** `Only myself` ← required
+4. Click **Deploy**.
+5. Google asks for permission:
+   - **Authorize access** → choose your Google account.
+   - You will see **"Google hasn't verified this app"** — this is normal for personal scripts. Click **Advanced** → **Go to AI Adaptive Training Coach (unsafe)** → **Allow**.
+   - Review the permissions and click **Allow** again.
+6. Copy the **Web app URL** (ends in `/exec`) and **bookmark it**. This is your control panel.
+
+### Permission scopes — what you are granting and why
+
+| Scope | Why it is needed |
+|---|---|
+| Google Calendar (full) | Create the `Training` calendar and add/edit your workouts |
+| Connect to external services | Call Strava, Hevy and Gemini APIs |
+| Send email | The "plan updated" digest and error notifications |
+| Manage triggers | Install the nightly 10 PM auto-sync |
+| See your email address | Address the digest/error emails and confirm you are the owner |
+
+### Important: updating later keeps the same URL
+
+When you change files, **do not** create a new deployment. Use **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy**. That keeps your bookmarked URL working.
+
+---
+
+## Step 7 — Connect your API keys
+
+1. Open your bookmarked web app URL.
+2. If you see **"Not authorised"**: you deployed with the wrong access setting. Go back to **Deploy → Manage deployments** and set **Execute as: Me**, **Who has access: Only myself**, then reload.
+3. Click the **API Connections** tab.
+4. Fill in:
+   - **Google Gemini API Key** → paste your `AIza...` key
+   - **Strava Client ID** → the number from Step 1
+   - **Strava Client Secret** → the long string from Step 1
+   - **Hevy Pro API Key** → leave **empty** unless you have Hevy Pro (free Hevy works automatically through Strava)
+5. Click **Save API Keys**. You should see a blue toast: *"API keys saved to your private script properties."*
+6. The placeholders change to **"Saved ✓"** — that means the keys are stored.
+
+> Keys are saved in your project's **Script Properties** (Project Settings → Script Properties), not in the web page and not in GitHub. You can clear any of them later with the red **Clear …** buttons.
+
+---
+
+## Step 8 — Connect Strava (the localhost step, explained)
+
+This is a one-time, three-part dance. Read all three parts before starting.
+
+### 8.1 Authorise
+
+1. Still on **API Connections**, click **1. Open Strava Authorize Page**.
+2. A new tab opens on strava.com. Sign in if asked.
+3. Click **Authorize** (it may say "Authorize AI Training Coach"). If Strava shows an app-approval screen, accept the **activity read** permission.
+4. Your browser now goes to:
+
+   ```
+   http://localhost/exchange_token?state=…&code=…
+   ```
+
+   and shows **"This site can't be reached"** / **"localhost refused to connect"**. **This is expected.** Nothing runs on your computer.
+
+### 8.2 Copy the URL
+
+1. Click once in the **address bar** so the whole URL is selected.
+2. Copy it (Ctrl+C / ⌘+C). Make sure you copy the **entire** URL including `state=` and `code=`.
+
+### 8.3 Paste it back
+
+1. Return to the coach tab (the API Connections page).
+2. Paste into the field **Paste Redirected Localhost URL (or the code)**.
+3. Click **2. Connect Strava**.
+4. You should see: *"Strava connected. Refresh token saved."*
+
+> Pasting only the `code` value also works. The app validates the `state` parameter when present, so a URL from an old attempt may be rejected — if that happens, click **1. Open Strava Authorize Page** again and use the newest URL.
+
+### If it fails
+
+| Message | What to do |
+|---|---|
+| "Strava authorisation state mismatch" | Open a fresh authorise link and use the newest URL. |
+| "Strava did not grant activity access" | Re-authorise and tick the activity permission. |
+| "Missing required settings: STRAVA_CLIENT_ID…" | You didn't save the Client ID/Secret in Step 7. |
+| Strava says the redirect URI is invalid | The **Authorization Callback Domain** must be exactly `localhost` (Step 1.4). |
+
+---
+
+## Step 9 — Build your first plan
+
+1. Click the **Dashboard** tab.
+2. **Optional but recommended:** open **Athlete Profile & AI** and fill in:
+   - **Overall Training Goals** (e.g. "Hybrid endurance + strength build")
+   - **Weekly Schedule & Fixed Anchors** (e.g. "Mon–Sat mornings, Sun long run, Fri rest")
+   - **Max HR (bpm)**, **Resting HR (bpm)**, **Cycling FTP (Watts, optional)**
+   - Keep **Auto-fallback** ticked, and tick **Email me a short summary** if you want digests
+   - Click **Save Profile**
+3. **Optional:** open **Season & Races** and add a goal race (A or B priority). Races lock `[RACE]` days and switch the coach into Base → Specificity → Taper → Post-Race phases.
+4. Back on **Dashboard**, click **Verify Setup**. Expect a green toast listing your active Gemini models.
+5. Click **Generate 14-Day Plan**. The first run may take **30–90 seconds** while it creates/uses your `Training` calendar and asks Gemini for a plan.
+6. Open <https://calendar.google.com>, enable the **Training** calendar in the left sidebar, and check that workouts now exist with details like warm-up / main set / cooldown.
+
+> The coach skips any day that already has events, so it will never overwrite a day you have already filled.
+
+---
+
+## Step 10 — Turn on the nightly coach
+
+1. On **Dashboard**, click **Enable 10 PM Auto-Sync**.
+2. The toast confirms: *"Nightly 10:00 PM auto-sync enabled."*
+3. The badge at the top changes to **Auto-sync: 10 PM ON**.
+4. That's it. From tonight, the coach runs daily at **10 PM in your project time zone**:
+
+   - **Before 17:00** (if you trigger it manually): evaluates **yesterday**, plans **today + 6 days**.
+   - **At/after 17:00** (the normal 10 PM run): evaluates **today**, plans **tomorrow + 6 days**.
+   - If nothing deviates from the plan: **0 AI calls**.
+   - If something deviates (missed key session, big distance/duration gap, HR drift, ACWR spike, Sunday review, `[TIRED]`/`[SORE]`): the coach patches the plan and (if enabled) emails you a short summary.
+
+> You can run it on demand any time with **Run Coach Check Now**.
+
+---
+
+## Final verification checklist
+
+Work through this once. If all boxes pass, you are done.
+
+| # | Check | Where | Expected |
+|---|---|---|---|
+| 1 | Version | Dashboard footer | `v1.0.0 (schema 2)` |
+| 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
+| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.0.0)" |
+| 4 | APIs | Dashboard → **Verify Setup** | Green toast listing Gemini models |
+| 5 | Strava badge | Header | `Strava: Connected` |
+| 6 | AI badge | Header | `AI: auto` |
+| 7 | Auto-sync badge | Header | `Auto-sync: 10 PM ON` |
+| 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
+| 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
+| 10 | Last run | Dashboard → **Last Coach Run** | A status and time (after the first run; "Never run" before that) |
+| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.0.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
+
+---
+
+## Everyday use
+
+You normally do **nothing** — just train and let Strava sync.
+
+- **See the plan:** open the `Training` calendar (phone or desktop), or your bookmarked web app.
+- **Change goals or schedule:** **Athlete Profile & AI** → edit → **Save Profile**.
+- **Add a race:** **Season & Races** → add → it locks a `[RACE]` day.
+- **Tell the coach you feel rough:** put `[TIRED]`, `[SORE]` or `[SICK]` in today's event title/description before 10 PM; the coach dials intensity back.
+- **Protect a session:** put `[LOCKED]` (or `[RACE]`) in the title so the coach never moves or deletes it.
+- **Hide personal items from the coach:** prefix them `[NOTE]` or `[IGNORE]`.
+- **Force a re-plan now:** **Run Coach Check Now**.
+- **Start over with the plan:** **Clear Unlocked Plan** (deletes only coach-made, unlocked workouts; personal events, `[RACE]` and `[LOCKED]` are kept) → **Generate 14-Day Plan**.
+- **Check the automation is alive:** **Last Coach Run** shows the last status and time, and warns you if nothing has run for **36 hours**.
+
+---
+
+## Troubleshooting
+
+### Installation & access
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| **"Not authorised"** page in the web app | Deployed with the wrong access setting, or opened with a different Google account | **Deploy → Manage deployments** → **Execute as: Me**, **Who has access: Only myself** → Deploy. Open with the deploying account. |
+| **"Script function not found: doGet"** | Files not saved, or you deployed before adding `07_WebApp.gs` | Save all files (Ctrl+S), then **Manage deployments → New version**. |
+| Web app URL asks you to sign in repeatedly | You're signed into multiple Google accounts | Use the account that deployed it, or an incognito window. |
+| **"Google hasn't verified this app"** | Normal for personal scripts | **Advanced → Go to … (unsafe) → Allow**. |
+| Deploy menu has no "Web app" option | Wrong deployment type | **New deployment → ⚙ Select type → Web app**. |
+| Changes to code don't appear | You are viewing an old deployment | **Manage deployments → ✏️ → Version: New version → Deploy**, then hard-refresh (Ctrl+Shift+R). |
+
+### Strava
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Blank **localhost** error page after authorising | Expected | Copy the URL from the address bar (Step 8.2). |
+| "Strava is not connected" / 401 | Refresh token missing or revoked | **API Connections → Clear Strava**, then reconnect (Step 8). |
+| "Strava did not grant activity access" | Activity permission not ticked | Re-authorise and accept it. |
+| Strava rejects the app / API page unavailable | Strava may require an active subscription for API apps | Check your Strava subscription; the coach cannot work without API access. |
+| No workouts found | Strava activities are private to your app? No — the app reads **your own** activities | Make sure the activities are in the last 7 days and have a start time; check **Verify Setup**. |
+| Free Hevy sets/RPE not detected | Hevy → Strava sync off | In the Hevy app: **Settings → Sync to Strava** on. Leave the Hevy key blank. |
+
+### AI / Gemini
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| "GEMINI_API_KEY is missing" | Key not saved | **API Connections** → paste → **Save API Keys**. |
+| "Gemini rejected the API key" | Wrong/expired key | Create a new key in AI Studio and save it. |
+| "All AI models failed … 429" | Free-tier daily quota used up | Keep **Auto-fallback** ticked; wait for the quota reset (daily). |
+| "All AI models failed … 400" | Model rejects the request schema | The coach automatically tries the next model; if all fail, update to the latest version. |
+| Plan generation is slow (>90 s) | First run creates a calendar and calls Gemini | Normal once. Subsequent runs are faster. |
+| "Time budget exhausted before …" | The run hit the 4.5-minute safety limit | Nothing was changed; the next run retries. Rare — usually a Strava/Gemini outage. |
+
+### Calendar
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| No `Training` calendar | First plan not generated | Dashboard → **Generate 14-Day Plan**. |
+| Calendar created but no events | Every target day already had events | Clear personal events from those days, or change the plan start. |
+| Workouts appear on the wrong day / wrong hour | Time zone mismatch | Set **Project Settings → Time Zone** to your real zone (and update `appsscript.json` `timeZone` if you want the repo copy to match), then regenerate. |
+| Session disappeared | You or the coach cleared it | **Last Coach Run** shows what happened; regenerate the plan. |
+| Personal event got deleted | Should not happen in v1.0.0 (only coach events are deletable) | Check the app version in the footer; if it isn't `v1.0.0`, update. |
+
+### Automation & email
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| No last run / stale warning | Trigger off, or Google deleted a failing trigger | **Enable 10 PM Auto-Sync** again. |
+| Runs at the wrong hour | Apps Script project time zone | Fix **Project Settings → Time Zone**, then re-enable the trigger. |
+| No digest emails | Option off, or no changes, or spam folder | Tick **Email me a short summary** in the profile; check spam. |
+| "This app is blocked" for Gmail | Workspace domain restriction | A personal Google account is the safest option. |
+
+### Still stuck?
+
+1. Dashboard → **Diagnostics** → copy the line it shows.
+2. Open <https://script.google.com/home> → your project → **Executions** (left sidebar) → click the failed run → read the error.
+3. Open an issue with: version, the Diagnostics line, what you clicked, and the error text. **Never paste API keys or tokens** into an issue.
+
+---
+
+## FAQ
+
+**Does this cost money?**
+No. Apps Script and Google Calendar are free, and the coach is built to use the Gemini free tier efficiently (most days: zero AI calls). You only pay if you choose to attach a paid Gemini key.
+
+**Where are my API keys stored?**
+In your own Apps Script project's **Script Properties** (Project Settings). They are never in the web page, never in GitHub, and never sent anywhere except to Strava/Gemini/Hevy when the coach calls them.
+
+**Can anyone else see my calendar or data?**
+No. The deployment is pinned to **Execute as: Me / Who has access: Only myself**, and every server endpoint re-checks that the caller is the owner. A stranger opening the URL gets a "Not authorised" page.
+
+**Do I need to keep my computer on?**
+No. Everything runs in Google's cloud, triggered at 10 PM.
+
+**Can I use it on my phone?**
+Yes — open the bookmarked URL on your phone and "Add to Home Screen". Installation itself is much easier on a desktop.
+
+**Will it work with Garmin / Coros / Suunto / Apple Watch / Wahoo?**
+Yes. Anything that syncs to Strava works, because Strava is the data source.
+
+**Do I need Hevy?**
+No. **Free Hevy** works automatically if you enable Hevy → Strava sync. A **Hevy Pro** key is optional and only adds extra detail.
+
+**Why does it say "0 tokens used"?**
+Because nothing deviated from your plan — the deterministic gatekeeper handled it locally. That's the intended, cheap path.
+
+**What happens if I miss a workout?**
+Missed `KEY` sessions trigger an adjustment (the coach reschedules sensibly, never cramming two hard days back-to-back). Missed easy `SUPPORT` sessions are simply dropped.
+
+**Can my partner/friend use the same project?**
+No. Each person must install their own copy in their own Google account. Sharing one project would share one calendar and one set of keys.
+
+**Can I move it to another Google account?**
+Yes: repeat the install in the new account. Your calendar and keys do not transfer; export/copy events manually if needed.
+
+**What if I stop using it?**
+Delete the trigger and, optionally, the `Training` calendar. See [Uninstall](#uninstall--clean-up).
+
+---
+
+## Updating to a new version
+
+GitHub does **not** update your running app — your copy lives in your own Google project. Full instructions: [`docs/UPDATE.md`](docs/UPDATE.md).
+
+Short version:
+1. Download the new release's `src/` folder.
+2. Replace **all** app files (never a partial copy). Keep your Script Properties — they survive.
+3. **Deploy → Manage deployments → ✏️ → New version → Deploy** (keeps your URL).
+4. Open the app → **Run Self-Tests** → **Verify Setup** → **Diagnostics** (should show the new version).
+
+---
+
+## Uninstall / clean up
+
+1. **Stop the automation:** <https://script.google.com/home> → **Triggers** (clock icon) → delete the `runDailyCoach` trigger. (Or just delete the project — that removes its triggers.)
+2. **Remove coach events:** open the app → Dashboard → **Clear Unlocked Plan**. This deletes only coach-managed, unlocked future events.
+3. **Delete the calendar (optional):** in Google Calendar → `Training` → Settings → delete.
+4. **Remove the project:** in the Apps Script editor → **Project Settings** → scroll to the bottom → **Delete project** (moves it to trash).
+5. **Revoke access (recommended):** <https://myaccount.google.com/permissions> → remove the app. **Strava:** <https://www.strava.com/settings/apps> → revoke.
+
+---
+
+## Privacy & security
+
+- **Your data stays yours.** The app runs in your Google account; the only outbound calls are to Strava, Hevy (optional) and Gemini.
+- **Keys** live in Script Properties. Anyone you give *edit* access to your Apps Script project can read them — don't share the project.
+- **Least privilege:** the app requests calendar, external-request, mail, trigger and email-address scopes only.
+- **Safety guardrails:** the coach only edits events it created (they carry a `coach_meta` tag). Personal events, `[RACE]` and `[LOCKED]` events are never deleted, and AI edits are re-validated in code (no back-to-back hard days, locked events untouched, dates limited to the plan window).
+- Full policy: [`SECURITY.md`](SECURITY.md).
+
+---
+
+## How it works
+
 ```
-CI runs the same command on every push and pull request (`.github/workflows/test.yml`).
-`clasp` is supported but optional — see `.clasp.json.example`.
+Strava / Hevy Pro ──► Load engine (TSS · HR-TRIMP · Strength RPE)
+                              │
+                              ▼
+                    28-day ACWR + Gatekeeper rules  ──► on plan? ──► 0 AI tokens, stop
+                              │
+                        deviation detected
+                              ▼
+                     Gemini (JSON, model fallback) ──► validated patches
+                              ▼
+                     Google Calendar "Training" + digest email
+```
 
-## Notes
-- Free-tier Gemini prompts may be used by Google under the Gemini API terms.
-- The coach edits only events it created (`coach_meta` tag). Personal events, `[RACE]` and `[LOCKED]` events are never deleted.
-- Prefix personal calendar items with `[NOTE]` or `[IGNORE]` to exclude them from coaching logic entirely.
+- **Deterministic first:** a code-level gatekeeper decides whether the AI is even needed. Most days it isn't.
+- **Time-aware:** before 17:00 it evaluates yesterday (late watch syncs), after 17:00 it evaluates today.
+- **Season-aware:** Base → Build → Peak → Taper → Post-Race, driven by the races you add.
+- **Self-healing:** the model router discovers available free Gemini models, falls back across them, and reports failures instead of silently skipping.
+
+---
+
+## For developers
+
+### Repository layout
+
+```
+src/                 # paste this whole folder into Apps Script
+  00_Core.gs         # config, dates, HTTP with retry, owner auth, migrations
+  01_SetupAndAuth.gs # calendar provisioning, Strava OAuth, trigger
+  02_Providers.gs    # Strava/Hevy adapters, load strategies
+  03_CoachEngine.gs  # parsing, metadata, ACWR, gatekeeper, validators
+  04_AIRouter.gs     # Gemini discovery, fallback, JSON schemas
+  05_CalendarRepo.gs # the only calendar writer + meta migration + digest
+  06_Main.gs         # runDailyCoach orchestration + telemetry
+  07_WebApp.gs       # doGet + guarded ui* endpoints
+  99_Tests.gs        # built-in self-tests (run inside Apps Script)
+  Index.html         # web app UI (must be named "Index")
+  appsscript.json    # manifest: V8, scopes, pinned private web app
+tests/run-tests.js   # 12-suite Node harness (VM sandbox, mocked GAS APIs)
+tests/check-ui-syntax.js  # compiles the inline UI script + a11y contract
+tests/secret-scan.js # fails on committed key-shaped strings
+docs/                # user guide, update guide, production readiness audit
+```
+
+### Commands
+
+```bash
+node tests/run-tests.js        # 12 suites: unit, integration, security, timezone
+node tests/check-ui-syntax.js  # inline JS + accessibility contract
+node tests/check-docs.js       # README/docs links, anchors and required sections
+node tests/secret-scan.js      # no secrets in the tree
+```
+
+CI (`.github/workflows/test.yml`) runs all four on Node 20 across several host time zones, with pinned action SHAs and read-only permissions.
+
+### Deploying from the CLI (optional)
+
+```bash
+npm i -g @google/clasp
+cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
+clasp login
+clasp push
+clasp deploy --description "v1.0.0"
+```
+
+### Contributing
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.clasp.json`.
+
+---
+
+## More documentation
+
+| Document | What's in it |
+|---|---|
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
+| [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
+| [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |
+| [`SECURITY.md`](SECURITY.md) | Threat model, controls, residual risks, disclosure policy |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history |
+
+---
+
+**License:** see [`LICENSE`](LICENSE). Not affiliated with Strava, Google or Hevy.

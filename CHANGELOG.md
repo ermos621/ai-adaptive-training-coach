@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Changed
+- README rewritten as a complete zero-to-hero installation guide: prerequisites, Strava API app,
+  Gemini key, manifest/time-zone setup, per-file copy instructions, deployment settings,
+  the OAuth "localhost" step, first plan, nightly automation, verification checklist,
+  troubleshooting matrix, FAQ, updating, uninstalling, privacy and developer notes.
+
 ## [1.0.0] - 2026-12-13
 Production-readiness release. Fixes a data-loss bug, closes the web-app authorisation gap,
 makes the metadata model single-source, and adds run telemetry, deployment pinning and a
