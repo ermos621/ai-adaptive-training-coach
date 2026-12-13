@@ -10,7 +10,10 @@ const Coach = (() => {
     return 'Run';
   }
 
-  function extractMeta(title, desc) {
+  function extractMeta(title, desc, tagMeta) {
+    if (tagMeta) {
+      try { return JSON.parse(tagMeta); } catch (_) {}
+    }
     if (desc && desc.includes(Config.DEFAULTS.META_DELIMITER)) {
       try { return JSON.parse(desc.split(Config.DEFAULTS.META_DELIMITER)[1].trim()); } catch (_) {}
     }
@@ -88,12 +91,17 @@ const Coach = (() => {
   function parseEvents(events, tz) {
     return events
       .filter(e => !/\[NOTE\]|\[IGNORE\]/i.test(e.getTitle()))
-      .map(e => ({
-        id: e.getId(), date: DateUtil.format(e.getStartTime(), tz),
-        startTime: e.getStartTime(), endTime: e.getEndTime(),
-        title: e.getTitle(), desc: e.getDescription() || '',
-        meta: extractMeta(e.getTitle(), e.getDescription() || '')
-      }));
+      .map(e => {
+        const tagMeta = (typeof e.getTag === 'function') ? e.getTag('coach_meta') : null;
+        const meta = extractMeta(e.getTitle(), e.getDescription() || '', tagMeta);
+        return {
+          id: e.getId(), date: DateUtil.format(e.getStartTime(), tz),
+          startTime: e.getStartTime(), endTime: e.getEndTime(),
+          title: e.getTitle(), desc: e.getDescription() || '',
+          meta,
+          hasTagMeta: !!tagMeta || !!meta
+        };
+      });
   }
 
   function simplifyForLLM(e) {

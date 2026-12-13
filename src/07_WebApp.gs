@@ -4,6 +4,16 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+function safeJsonArray(raw) {
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    Logger.log('JSON array parse warning: ' + e.message);
+    return [];
+  }
+}
+
 function getDashboardState() {
   const props = PropertiesService.getScriptProperties();
   Migrations.runIfNeeded(props);
@@ -20,16 +30,22 @@ function getDashboardState() {
     const [ey, em, ed] = endStr.split('-').map(Number);
     const end = new Date(ey, em - 1, ed, 0, 0, 0);
 
-    upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
-      date: e.date, title: e.title, tier: e.meta.tier, intensity: e.meta.intensity,
-      locked: !!e.meta.locked,
-      preview: e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 140)
-    }));
+      upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
+        date: e.date, title: e.title, tier: e.meta ? e.meta.tier : 'UNKNOWN',
+        intensity: e.meta ? e.meta.intensity : 'UNKNOWN', locked: !!(e.meta && e.meta.locked),
+        preview: e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 140)
+      }));
   } catch (e) {
     Logger.log('Calendar load warning: ' + e.message);
   }
 
-  const history = JSON.parse(props.getProperty('LOAD_HISTORY_28D') || '[]');
+  let history = [];
+  try {
+    const parsedHistory = JSON.parse(props.getProperty('LOAD_HISTORY_28D') || '[]');
+    if (Array.isArray(parsedHistory)) history = parsedHistory;
+  } catch (e) {
+    Logger.log('Load history parse warning: ' + e.message);
+  }
   const metrics = Coach.computeACWRFromHistory(history, todayStr);
 
   return {
@@ -48,7 +64,7 @@ function getDashboardState() {
       llmModel: cfg.llmModel, autoModelFallback: cfg.autoModelFallback,
       includeNutrition: cfg.includeNutrition, notifyEmail: cfg.notifyEmail
     },
-    races: JSON.parse(props.getProperty('SEASON_RACES') || '[]'),
+    races: safeJsonArray(props.getProperty('SEASON_RACES')),
     seasonCtx: Coach.getSeasonContext(props, todayStr),
     metrics: {
       acute7d: metrics.acute7d,
@@ -73,6 +89,19 @@ function uiSaveApiKeys(keys) {
 function uiClearHevyKey() {
   PropertiesService.getScriptProperties().deleteProperty('HEVY_API_KEY');
   return 'Hevy API key removed (Free Hevy via Strava mode active).';
+}
+
+function uiClearGeminiKey() {
+  PropertiesService.getScriptProperties().deleteProperty('GEMINI_API_KEY');
+  return 'Gemini API key removed.';
+}
+
+function uiClearStrava() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty('STRAVA_CLIENT_ID');
+  props.deleteProperty('STRAVA_CLIENT_SECRET');
+  props.deleteProperty('STRAVA_REFRESH_TOKEN');
+  return 'Strava connection removed (client id, secret and refresh token deleted).';
 }
 
 function uiSaveProfile(p) {
@@ -109,7 +138,7 @@ function uiConnectStrava(redirectUrlOrCode) {
 
 function uiSaveRaces(races, syncCalendar, removedRace) {
   const props = PropertiesService.getScriptProperties();
-  const clean = (races || []).filter(r => r.date && r.name).sort((a, b) => a.date.localeCompare(b.date));
+  const clean = (races || []).filter(r => r.date && r.name && /^\d{4}-\d{2}-\d{2}$/.test(r.date)).sort((a, b) => a.date.localeCompare(b.date));
   props.setProperty('SEASON_RACES', JSON.stringify(clean));
   const cal = ensureTrainingCalendar_();
 

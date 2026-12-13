@@ -156,7 +156,8 @@ const AIRouter = (() => {
     const prompt = [
       'You are an elite adaptive coach managing the next 7 days on the "Training" calendar.',
       'Rules: 1) Never cram missed SUPPORT workouts. 2) Never place two HARD days back-to-back.',
-      '3) Respect seasonContext.phase & readiness/ACWR/HR drift. 4) Preserve user format & meta.locked=true events.'
+      '3) Respect seasonContext.phase & readiness/ACWR/HR drift. 4) Preserve user format & meta.locked=true events; include exact Target HR (bpm) & pace (min/km) for endurance.'+
+      ''
     ].join('\n');
 
     const schema = {

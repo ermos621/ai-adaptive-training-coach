@@ -20,6 +20,7 @@ function createMockEnv() {
     let _start = new Date(start.getTime());
     let _end = new Date(end.getTime());
     let _deleted = false;
+    const _tags = new Map();
 
     const ev = {
       getId: () => _id,
@@ -31,6 +32,8 @@ function createMockEnv() {
       getEndTime: () => new Date(_end.getTime()),
       setTime: (s, e) => { _start = new Date(s.getTime()); _end = new Date(e.getTime()); },
       deleteEvent: () => { _deleted = true; cal._remove(_id); },
+      getTag: (k) => (_tags.has(k) ? _tags.get(k) : null),
+      setTag: (k, v) => { _tags.set(k, String(v)); },
       isRecurringEvent: () => false,
       _isDeleted: () => _deleted
     };
@@ -193,6 +196,33 @@ function assertNoDateObjects(val, keyPath = 'root') {
   }
 }
 
+function freezeSandboxClock(sandbox) {
+  // Pin "now" inside the GAS sandbox to Tue 2027-01-05 noon (Europe/London).
+  // Morning run => evaluated day is Mon 2027-01-04, avoiding the intentional
+  // Sunday lookahead-rule flake that made the 0-token test fail on Sundays.
+  vm.runInContext(`
+    (function () {
+      var RealDate = Date;
+      var fixedMs = new RealDate('2027-01-05T12:00:00').getTime();
+      function FakeDate() {
+        if (arguments.length === 0) return new RealDate(fixedMs);
+        if (arguments.length === 1) return new RealDate(arguments[0]);
+        if (arguments.length === 2) return new RealDate(arguments[0], arguments[1]);
+        if (arguments.length === 3) return new RealDate(arguments[0], arguments[1], arguments[2]);
+        if (arguments.length === 4) return new RealDate(arguments[0], arguments[1], arguments[2], arguments[3]);
+        if (arguments.length === 5) return new RealDate(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4]);
+        if (arguments.length === 6) return new RealDate(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5]);
+        return new RealDate(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5], arguments[6]);
+      }
+      FakeDate.now = function () { return fixedMs; };
+      FakeDate.parse = RealDate.parse;
+      FakeDate.UTC = RealDate.UTC;
+      FakeDate.prototype = RealDate.prototype;
+      globalThis.Date = FakeDate;
+    })();
+  `, sandbox);
+}
+
 function runSuite() {
   let passed = 0;
   function test(name, fn) {
@@ -214,10 +244,10 @@ function runSuite() {
     propsStore.set('STRAVA_REFRESH_TOKEN', 'rtok');
     propsStore.set('GEMINI_API_KEY', 'gkey');
 
-    const now = new Date();
-    const isMorning = now.getHours() < 17;
+    freezeSandboxClock(sandbox);
     const tz = 'Europe/London';
-    const todayStr = sandbox.Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    const todayStr = vm.runInContext(`DateUtil.format(new Date(), '${tz}')`, sandbox);
+    const isMorning = vm.runInContext(`new Date().getHours() < 17`, sandbox);
     const evalDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? -1 : 0})`, sandbox);
     const nextDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? 0 : 1})`, sandbox);
 
@@ -261,10 +291,10 @@ function runSuite() {
     propsStore.set('STRAVA_REFRESH_TOKEN', 'rtok');
     propsStore.set('GEMINI_API_KEY', 'gkey');
 
-    const now = new Date();
-    const isMorning = now.getHours() < 17;
+    freezeSandboxClock(sandbox);
     const tz = 'Europe/London';
-    const todayStr = sandbox.Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    const todayStr = vm.runInContext(`DateUtil.format(new Date(), '${tz}')`, sandbox);
+    const isMorning = vm.runInContext(`new Date().getHours() < 17`, sandbox);
     const evalDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? -1 : 0})`, sandbox);
     const nextDateStr = vm.runInContext(`DateUtil.shift('${todayStr}', ${isMorning ? 0 : 1})`, sandbox);
 
@@ -324,7 +354,8 @@ function runSuite() {
     assert.strictEqual(res.status, 'ADJUSTED');
     assert.strictEqual(sentEmails.length, 1);
     assert.strictEqual(futureEv.getTitle(), 'Rest Day');
-    const parsedMeta = JSON.parse(futureEv.getDescription().split('---COACH_META---')[1].trim());
+    assert.strictEqual(futureEv.getDescription().includes('---COACH_META---'), false);
+    const parsedMeta = JSON.parse(futureEv.getTag('coach_meta'));
     assert.strictEqual(parsedMeta.isRest, true);
     assert.strictEqual(parsedMeta.tier, 'RECOVERY');
     assert.strictEqual(parsedMeta.targetKm, 0);

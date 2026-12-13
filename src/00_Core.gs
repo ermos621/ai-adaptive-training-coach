@@ -16,6 +16,13 @@ const Config = (() => {
     DEFAULT_START_HOUR: 7
   };
 
+  function intProp(props, key, fallback) {
+    const raw = props.getProperty(key);
+    if (raw === null || raw === undefined || raw === '') return fallback;
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function get() {
     const props = PropertiesService.getScriptProperties();
     return {
@@ -23,9 +30,9 @@ const Config = (() => {
       stravaApiBase: props.getProperty('STRAVA_API_BASE') || DEFAULTS.STRAVA_API_BASE,
       goals: props.getProperty('USER_GOALS') || 'Build general aerobic fitness and strength 4-5 days/week',
       schedulePrefs: props.getProperty('SCHEDULE_PREFS') || 'Mon-Sat training, Sunday long session or rest; 45-75 min',
-      maxHR: parseInt(props.getProperty('USER_MAX_HR') || '185', 10),
-      restingHR: parseInt(props.getProperty('USER_RESTING_HR') || '55', 10),
-      ftpWatts: parseInt(props.getProperty('USER_FTP_WATTS') || '0', 10),
+      maxHR: intProp(props, 'USER_MAX_HR', 185),
+      restingHR: intProp(props, 'USER_RESTING_HR', 55),
+      ftpWatts: intProp(props, 'USER_FTP_WATTS', 0),
       llmModel: props.getProperty('LLM_MODEL') || DEFAULTS.LLM_MODEL_PREF,
       autoModelFallback: (props.getProperty('AUTO_MODEL_FALLBACK') || 'true').toLowerCase() === 'true',
       includeNutrition: (props.getProperty('INCLUDE_NUTRITION') || 'false').toLowerCase() === 'true',

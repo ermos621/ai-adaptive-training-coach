@@ -31,6 +31,7 @@ function getStravaAuthUrl() {
     + '&response_type=code'
     + '&redirect_uri=http://localhost/exchange_token'
     + '&approval_prompt=force'
+    + '&access_type=offline'
     + '&scope=activity:read_all';
 }
 
@@ -47,6 +48,7 @@ function exchangeStravaCode(authCode) {
     }
   });
   const data = JSON.parse(res.getContentText());
+  if (data && data.error) throw new Error('Strava token error: ' + (data.error_description || data.error));
   if (!data.refresh_token) throw new Error('No refresh_token returned.');
   props.setProperty('STRAVA_REFRESH_TOKEN', data.refresh_token);
 }
@@ -87,6 +89,7 @@ function setupInitialPlan() {
     startDate: startStr,
     daysCount: Config.DEFAULTS.PLAN_BLOCK_DAYS,
     athleteGoals: cfg.goals,
+    athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts },
     schedulePrefs: cfg.schedulePrefs,
     includeNutrition: cfg.includeNutrition,
     seasonContext: seasonCtx,

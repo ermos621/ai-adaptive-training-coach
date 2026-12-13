@@ -54,6 +54,8 @@ const Providers = (() => {
       }
     });
     const data = JSON.parse(res.getContentText());
+    if (data && data.error) throw new Error('Strava refresh error: ' + (data.error_description || data.error));
+    if (!data || !data.access_token) throw new Error('Strava refresh response missing access_token');
     if (data.refresh_token) props.setProperty('STRAVA_REFRESH_TOKEN', data.refresh_token);
     return data.access_token;
   }
@@ -111,8 +113,21 @@ const Providers = (() => {
       const token = refreshStravaToken(ctx.props);
       const after = Math.floor(startDate.getTime() / 1000);
       const before = Math.floor(endDate.getTime() / 1000);
-      const url = `${ctx.cfg.stravaApiBase}/athlete/activities?after=${after}&before=${before}&per_page=50`;
-      const raw = JSON.parse(Http.fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } }).getContentText());
+      const fetchPage = (cursor) => {
+        const url = `${ctx.cfg.stravaApiBase}/athlete/activities?after=${cursor}&before=${before}&per_page=50`;
+        return JSON.parse(Http.fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } }).getContentText());
+      };
+      const raw = [];
+      let cursor = after;
+      for (;;) {
+        const page = fetchPage(cursor);
+        if (!Array.isArray(page) || page.length === 0) break;
+        raw.push(...page);
+        if (page.length < 50) break;
+        const last = page[page.length - 1];
+        if (!last || !last.start_date) break;
+        cursor = String(Math.floor(new Date(last.start_date).getTime() / 1000) + 1);
+      }
       const hasHevyPro = !!ctx.props.getProperty('HEVY_API_KEY');
 
       return raw.map(a => {

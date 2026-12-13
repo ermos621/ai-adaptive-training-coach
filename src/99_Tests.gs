@@ -72,10 +72,12 @@ function runSelfTests() {
 
   // 5. BUG-05: applyPatches syncs isRest/tier/targetKm when converting to Rest
   let capturedDesc = '';
+  let capturedTag = null;
   const fakeCal = {
     getEventById: () => ({
       setTitle: () => {},
       setDescription: d => { capturedDesc = d; },
+      setTag: (k, v) => { capturedTag = v; },
       setTime: () => {},
       deleteEvent: () => {}
     })
@@ -88,7 +90,8 @@ function runSelfTests() {
   CalendarRepo.applyPatches(fakeCal, [{
     id: 'a', action: 'update', newTitle: 'Rest Day', newIntensity: 'EASY', newTargetMin: 0, newDescription: 'Full rest'
   }], [origTempo]);
-  const syncedMeta = JSON.parse(capturedDesc.split(Config.DEFAULTS.META_DELIMITER)[1].trim());
+  assert(capturedDesc.indexOf(Config.DEFAULTS.META_DELIMITER) === -1, 'BUG-05 meta should live in tag, not description');
+  const syncedMeta = JSON.parse(capturedTag);
   assert(syncedMeta.isRest === true && syncedMeta.tier === 'RECOVERY' && syncedMeta.targetKm === 0, 'BUG-05 meta desync on Rest conversion');
 
   // 6. BUG-06: Generated plan validator prevents back-to-back HARD & out-of-window days

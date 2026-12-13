@@ -79,8 +79,9 @@ const CalendarRepo = (() => {
             targetMaxHR: null
           });
         } else {
+          const tagMeta = (typeof calEv.getTag === 'function') ? calEv.getTag('coach_meta') : null;
           const baseMeta = p.newDescription !== undefined
-            ? Coach.extractMeta(newTitle, bodyText)
+            ? Coach.extractMeta(newTitle, bodyText, tagMeta)
             : Object.assign({}, orig.meta, { sport: Coach.detectSport(newTitle + ' ' + bodyText) });
           const nextIntensity = p.newIntensity || baseMeta.intensity;
           const nextTier = nextIntensity === 'HARD' ? 'KEY' : (baseMeta.isRest ? 'RECOVERY' : 'SUPPORT');
@@ -96,7 +97,8 @@ const CalendarRepo = (() => {
         }
 
         if (p.newTitle) calEv.setTitle(newTitle);
-        calEv.setDescription(`${bodyText}\n\n${Config.DEFAULTS.META_DELIMITER}\n${JSON.stringify(updatedMeta)}`);
+        calEv.setDescription(bodyText);
+        if (typeof calEv.setTag === 'function') calEv.setTag('coach_meta', JSON.stringify(updatedMeta));
 
         if (p.newDate && p.newDate !== orig.date) {
           const [y, m, d] = p.newDate.split('-').map(Number);
@@ -120,8 +122,8 @@ const CalendarRepo = (() => {
 
     let removed = 0;
     Coach.parseEvents(cal.getEvents(start, end), tz).forEach(ev => {
-      const isAppManaged = !!ev.meta.managed || ev.desc.includes(Config.DEFAULTS.META_DELIMITER);
-      if (!ev.meta.locked && isAppManaged) {
+      const isAppManaged = (!!ev.meta && !!ev.meta.managed) || !!ev.hasTagMeta || ev.desc.includes(Config.DEFAULTS.META_DELIMITER);
+      if ((!ev.meta || !ev.meta.locked) && isAppManaged) {
         const calEv = cal.getEventById(ev.id);
         if (calEv && !(calEv.isRecurringEvent && calEv.isRecurringEvent())) {
           calEv.deleteEvent();

@@ -40,7 +40,7 @@ function runDailyCoach() {
     if (upcoming.length === 0) {
       const gen = AIRouter.generatePlan({
         startDate: horizonStartStr, daysCount: Config.DEFAULTS.LOOKAHEAD_DAYS,
-        athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, includeNutrition: cfg.includeNutrition,
+        athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts }, includeNutrition: cfg.includeNutrition,
         seasonContext: seasonCtx, loadMetrics: acwr, lastEvaluatedActuals: actuals,
         coachMemory: props.getProperty('COACH_MEMORY') || 'Continuing training.'
       }, props.getProperty('GEMINI_API_KEY'), cfg);
@@ -58,7 +58,7 @@ function runDailyCoach() {
     }
 
     const aiResult = AIRouter.adjustPlan({
-      evaluatedDate: evalDateStr, triggerReasons: triggers, athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
+      evaluatedDate: evalDateStr, triggerReasons: triggers, athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs, athleteMetrics: { maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts },
       seasonContext: seasonCtx, loadMetrics: acwr, readiness, coachMemory: props.getProperty('COACH_MEMORY') || 'Baseline.',
       evaluatedPlanned: evalPlanned.map(Coach.simplifyForLLM), evaluatedActual: actuals,
       next7Days: upcoming.map(Coach.simplifyForLLM)
