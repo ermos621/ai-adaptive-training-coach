@@ -1,0 +1,103 @@
+/**
+ * Theme, accessibility and contrast regression checks for src/Index.html.
+ * Run with `node tests/check-ui-theme.js` (also wired into CI).
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'Index.html'), 'utf8');
+
+function fail(message) {
+  console.error('FAIL: ' + message);
+  process.exit(1);
+}
+
+function cssVariables(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = html.match(new RegExp(escaped + '\\s*\\{([^}]*)\\}'));
+  if (!match) fail(`missing CSS block ${selector}`);
+  const vars = {};
+  for (const part of match[1].split(';')) {
+    const m = part.match(/--([\w-]+)\s*:\s*(#[0-9a-f]{6})\b/i);
+    if (m) vars[m[1]] = m[2].toLowerCase();
+  }
+  return vars;
+}
+
+function luminance(hex) {
+  const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const linear = channels.map(c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrast(a, b) {
+  const l1 = luminance(a);
+  const l2 = luminance(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+const textPairs = [
+  ['text', 'bg'],
+  ['text', 'surface'],
+  ['muted', 'surface'],
+  ['muted', 'surface-alt'],
+  ['on-primary', 'primary'],
+  ['link', 'surface'],
+  ['ok-text', 'ok-bg'],
+  ['warn-text', 'warn-bg'],
+  ['danger-text', 'danger-bg'],
+  ['ok-text', 'surface'],
+  ['warn-text', 'surface'],
+  ['danger-text', 'surface']
+];
+const controlPairs = [
+  ['focus', 'surface'],
+  ['control-border', 'surface'],
+  ['primary', 'surface']
+];
+
+for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"]']]) {
+  const vars = cssVariables(selector);
+  for (const [fg, bg] of textPairs) {
+    if (!vars[fg] || !vars[bg]) fail(`${theme}: missing --${fg} or --${bg}`);
+    const ratio = contrast(vars[fg], vars[bg]);
+    if (ratio < 4.5) fail(`${theme}: ${fg}/${bg} contrast ${ratio.toFixed(2)}:1 is below WCAG AA 4.5:1`);
+  }
+  for (const [fg, bg] of controlPairs) {
+    const ratio = contrast(vars[fg], vars[bg]);
+    if (ratio < 3) fail(`${theme}: ${fg}/${bg} control contrast ${ratio.toFixed(2)}:1 is below 3:1`);
+  }
+  console.log(`${theme}: text >= 4.5:1 and controls >= 3:1 (${textPairs.length + controlPairs.length} pairs checked)`);
+}
+
+const required = [
+  ['light colour scheme', /:root\s*\{[^}]*color-scheme:\s*light/s],
+  ['dark colour scheme', /:root\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark/s],
+  ['system dark preference', /prefers-color-scheme:\s*dark/],
+  ['theme toggle', /id="themeToggle"[^>]*aria-pressed="false"/],
+  ['theme persistence', /localStorage\.setItem\('coachTheme'/],
+  ['larger text toggle', /id="textSizeToggle"[^>]*aria-pressed="false"/],
+  ['larger text persistence', /localStorage\.setItem\('coachTextSize'/],
+  ['pre-paint preferences', /Set preferences before painting/],
+  ['48px controls', /\.btn\s*\{[^}]*min-height:\s*48px/s],
+  ['52px form fields', /input, select, textarea\s*\{[^}]*min-height:\s*52px/s],
+  ['24px checkboxes', /\.checkline input\s*\{[^}]*width:\s*24px/s],
+  ['visible keyboard focus', /:focus-visible\s*\{[^}]*outline:\s*3px/s],
+  ['reduced motion', /prefers-reduced-motion:\s*reduce/],
+  ['skip link', /class="skip-link" href="#main"/],
+  ['dismissible toast', /id="toastClose"[^>]*aria-label="Dismiss notification"/],
+  ['persistent errors', /Errors remain visible until dismissed/],
+  ['semantic buttons', /<button class="btn btn-primary primary-action js-action"/],
+  ['friendly workout dates', /function friendlyDate\(/],
+  ['main landmark', /<main id="main">/]
+];
+for (const [label, re] of required) {
+  if (!re.test(html)) fail(`missing ${label}`);
+}
+
+// The old dark-only, small-type contract must not return.
+if (/font-size:\s*0\.7[0-9]*rem/.test(html)) fail('body/control text below 0.8rem found');
+if (/--accent:\s*#38bdf8/.test(html)) fail('legacy dark-only accent palette found');
+
+console.log('theme controls, accessibility structure and responsive targets OK');

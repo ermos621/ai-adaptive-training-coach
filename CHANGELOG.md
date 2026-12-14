@@ -3,8 +3,40 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [1.2.0] - 2026-12-13
-Android launcher app. The coach now has a home-screen presence on the phone.
+## [1.2.1] - 2026-12-14
+UI/UX redesign for readability at any age (11–70), with light mode, dark mode, and larger text.
+
+### Added
+- **Light and dark themes**, switchable from the header and remembered on the device (light by
+  dark mode respects the browser’s preferred color scheme).
+- **Larger text option** — an additional text-size step independent of the theme, persisted in
+  `localStorage`.
+- **Skip-to-content link** for keyboard and screen-reader users.
+- Persistent notifications: errors stay visible until dismissed; routine confirmations fade
+  automatically.
+
+### Changed
+- **Typography:** body text is 18px by default (20px with larger text), section headings are
+  larger and less all-caps, line-height increased for readability.
+- **Controls:** min-height 48–52px (44px touch targets exceeded), 2px borders, high-contrast
+  focus outline (3px), clear hover states.
+- **Layout:** wider cards, four-column tablet tab bar that stacks to two columns on phones,
+  one primary action per section, plain-language labels throughout (e.g. “Check my plan now”
+  instead of “Run Coach Check Now”).
+- **Structure:** “Your next 7 days” moved to the top of the dashboard; days show friendly dates
+  (“Mon 14 Dec”) and intensity pills (“Easy / steady”, “Hard”, “Recovery”); “Last coach update”
+  moved below actions.
+- **Colors:** accessible palettes for both themes — text ≥4.5:1 contrast, controls ≥3:1,
+  verified programmatically in CI.
+- Version bumped to 1.2.1. Web app behaviour is unchanged; existing installs need no data
+  migration.
+
+### Verified
+- 15 test suites pass, including timezone matrix (UTC / Tokyo / Los Angeles).
+- Theme checker: 15 colour pairs per theme meet WCAG contrast targets.
+- UI syntax, docs links, installers and secret scans pass.
+- Screenshots reviewed at desktop and mobile viewports, standard and larger text, light and
+  dark themes.
 
 ### Added
 - **`android/`** — a minimal Android launcher (Java, no native code) that opens the user's own
