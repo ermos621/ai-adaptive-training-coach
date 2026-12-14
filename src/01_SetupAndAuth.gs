@@ -46,15 +46,18 @@ function getStravaAuthUrl() {
 /**
  * Exchanges an authorization code for a refresh token.
  * @param {string} authCode code (or full redirect URL — callers may pass either).
- * @param {string} [state] OAuth state echoed back by Strava, when available.
+ * @param {string} state OAuth state echoed back by Strava — required on the redirect URL.
  */
 function exchangeStravaCode(authCode, state) {
   if (!authCode) throw new Error('Authorization code required.');
   const props = PropertiesService.getScriptProperties();
 
   const expectedState = props.getProperty('STRAVA_OAUTH_STATE');
-  if (state && expectedState && state !== expectedState) {
-    throw new Error('Strava authorisation state mismatch. Open a fresh authorise link and try again.');
+  if (!expectedState) {
+    throw new Error('No Strava authorisation is in progress. Open "Open Strava authorisation" and use the new URL.');
+  }
+  if (!state || state !== expectedState) {
+    throw new Error('Strava authorisation state is missing or does not match. Copy the full localhost URL from the address bar and try again.');
   }
 
   const res = Http.fetchWithRetry('https://www.strava.com/oauth/token', {

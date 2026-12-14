@@ -27,7 +27,7 @@ function createMockEnv() {
   let fetchRouter = () => ({ status: 200, body: '{}' });
   let eventSeq = 1;
   let activeEmail = 'athlete@example.com';
-  const effectiveEmail = 'athlete@example.com';
+  let effectiveEmail = 'athlete@example.com';
 
   function makeEvent(cal, title, start, end, opts = {}) {
     const _id = `ev_${eventSeq++}`;
@@ -212,7 +212,8 @@ function createMockEnv() {
     triggers,
     fetchCalls,
     setFetchRouter: (fn) => { fetchRouter = fn; },
-    setActiveEmail: (email) => { activeEmail = email; }
+    setActiveEmail: (email) => { activeEmail = email; },
+    setEffectiveEmail: (email) => { effectiveEmail = email; }
   };
 }
 
@@ -448,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.4.0');
+    assert.strictEqual(state.appVersion, '1.4.1');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -670,6 +671,11 @@ function runSuite() {
     assert.throws(() => vm.runInContext('uiRunDailyCoach()', sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext("uiEnhanceProfileText('goals', 'run faster')", sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext('uiGetAvailableModels()', sandbox), /Not authorised/);
+
+    // Fail closed when the owner identity cannot be resolved (never trust "active exists").
+    env.setActiveEmail('athlete@example.com');
+    env.setEffectiveEmail('');
+    assert.throws(() => vm.runInContext('getDashboardState()', sandbox), /Not authorised/);
   });
 
   test('12. AIRouter falls through a model-specific 400 to the next candidate', () => {
@@ -775,6 +781,9 @@ function runSuite() {
     assert.ok(ids.includes('gemini-flash-latest'), 'free flash model missing');
     assert.strictEqual(ids.includes('text-embedding-004'), false, 'embedding-only model should be excluded');
     assert.strictEqual(ids[0], 'gemini-flash-latest', 'free Flash should be listed first');
+    const autoCandidates = vm.runInContext("AIRouter.resolveCandidateModels('gkey', { llmModel: 'auto', autoModelFallback: true })", sandbox);
+    assert.strictEqual(autoCandidates.includes('gemini-4-hydrogen'), false, 'Auto must not choose a non-Flash premium model');
+    assert.ok(autoCandidates.includes('gemini-flash-latest'));
 
     const api = vm.runInContext('uiGetAvailableModels(true)', sandbox);
     assert.ok(Array.isArray(api.models) && api.models.includes('gemini-3.5-pro'), 'endpoint should return fetched models');
@@ -807,6 +816,63 @@ function runSuite() {
 
     assert.throws(() => vm.runInContext("uiEnhanceProfileText('bogus', 'some notes')", sandbox), /Unknown profile field/);
     assert.throws(() => vm.runInContext("uiEnhanceProfileText('goals', 'hi')", sandbox), /Write a few words/);
+  });
+
+  test('18. Strava OAuth requires the matching state and stores only the refresh token', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    let tokenCalls = 0;
+    env.setFetchRouter((url) => {
+      if (url.includes('strava.com/oauth/token')) {
+        tokenCalls++;
+        return { status: 200, body: { access_token: 'a1', refresh_token: 'rotated-rtok', scope: 'activity:read_all' } };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const authUrl = vm.runInContext('getStravaAuthUrl()', sandbox);
+    const state = authUrl.match(/[?&]state=([^&]+)/)[1];
+    assert.throws(() => vm.runInContext("exchangeStravaCode('abc', 'wrong-state')", sandbox), /state/i);
+    assert.throws(() => vm.runInContext("exchangeStravaCode('abc', '')", sandbox), /state/i);
+    assert.throws(() => vm.runInContext("uiConnectStrava('http://localhost/exchange_token?code=abc')", sandbox), /full redirected|state/i);
+    assert.strictEqual(tokenCalls, 0, 'no token exchange may happen without the matching state');
+
+    vm.runInContext(`uiConnectStrava('http://localhost/exchange_token?state=${state}&code=abc')`, sandbox);
+    assert.strictEqual(tokenCalls, 1);
+    assert.strictEqual(propsStore.get('STRAVA_REFRESH_TOKEN'), 'rotated-rtok');
+    assert.strictEqual(propsStore.has('STRAVA_OAUTH_STATE'), false, 'state must be consumed after use');
+  });
+
+  test('19. model ids are validated/safe and model cache is cleared when the Gemini key changes', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore, fetchCalls } = env;
+    seedKeys(propsStore);
+    env.setFetchRouter((url) => {
+      if (url.includes('/v1beta/models?')) {
+        return { status: 200, body: { models: [{ name: 'models/gemini-3.5-pro', supportedGenerationMethods: ['generateContent'] }] } };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    vm.runInContext("AIRouter.listAvailableModels('gkey', { refresh: true })", sandbox);
+    const afterFirst = fetchCalls.length;
+    vm.runInContext("AIRouter.listAvailableModels('gkey', {})", sandbox);
+    assert.strictEqual(fetchCalls.length, afterFirst, 'second call should hit the cache');
+
+    assert.throws(() => vm.runInContext(
+      "uiSaveProfile({ calendarName: 'Training', goals: 'x', schedulePrefs: 'y', maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: '../../evil' })",
+      sandbox
+    ), /AI model id is invalid/);
+    vm.runInContext(
+      "uiSaveProfile({ calendarName: 'Training', goals: 'x', schedulePrefs: 'y', maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'gemini-3.5-pro' })",
+      sandbox
+    );
+    assert.strictEqual(propsStore.get('LLM_MODEL'), 'gemini-3.5-pro');
+
+    vm.runInContext("uiSaveApiKeys({ geminiKey: 'AIzaSyA12345678901234567890' })", sandbox);
+    vm.runInContext("AIRouter.listAvailableModels('gkey', {})", sandbox);
+    assert.ok(fetchCalls.length > afterFirst, 'saving a new Gemini key must invalidate the model cache');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

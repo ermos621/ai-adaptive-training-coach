@@ -20,6 +20,9 @@ const AIRouter = (() => {
     const ver = parseFloat(m[1]);
     const suffix = m[2].toLowerCase();
     if (/pro/i.test(suffix)) return null;
+    // "Auto" must only pick free Flash tiers; premium/non-Flash models are listed
+    // in the fetched model list for manual selection instead.
+    if (!/flash/i.test(suffix)) return null;
 
     const isLite = /lite/.test(suffix);
     const isPreview = /preview/.test(suffix);
@@ -87,9 +90,23 @@ const AIRouter = (() => {
     if (!cfg.llmModel || cfg.llmModel === 'auto') {
       return cfg.autoModelFallback ? discovered : [discovered[0]];
     }
+    if (!isValidModelId(cfg.llmModel)) throw new Error('The saved AI model id is invalid. Reload the model list and choose a model again.');
     const list = [cfg.llmModel];
     if (cfg.autoModelFallback) discovered.forEach(m => { if (!list.includes(m)) list.push(m); });
     return list;
+  }
+
+  /** Model ids are used in a URL path, so only safe characters are accepted. */
+  function isValidModelId(id) {
+    return /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(String(id || '').trim());
+  }
+
+  /** Drop cached model lists after the Gemini API key changes or is cleared. */
+  function clearModelCache() {
+    const cache = CacheService.getScriptCache();
+    ['GEMINI_FLASH_MODELS_V3', 'GEMINI_ALL_MODELS_V1'].forEach(key => {
+      try { cache.remove(key); } catch (_) {}
+    });
   }
 
   /**
@@ -121,7 +138,7 @@ const AIRouter = (() => {
         (data.models || []).forEach(m => {
           if (!(m.supportedGenerationMethods || []).includes('generateContent')) return;
           const id = (m.name || '').replace(/^models\//, '');
-          if (id && !ids.includes(id)) ids.push(id);
+          if (id && isValidModelId(id) && !ids.includes(id)) ids.push(id);
         });
         pageToken = data.nextPageToken || '';
         page++;
@@ -201,7 +218,11 @@ const AIRouter = (() => {
         errors.push('time budget exhausted before calling ' + model);
         break;
       }
-      const endpoint = `${Config.DEFAULTS.GEMINI_API_BASE}/models/${model}:generateContent`;
+      if (!isValidModelId(model)) {
+        errors.push(`invalid model id: ${String(model).slice(0, 40)}`);
+        continue;
+      }
+      const endpoint = `${Config.DEFAULTS.GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
       const body = {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ parts: [{ text: JSON.stringify(payload) }] }],
@@ -325,5 +346,5 @@ const AIRouter = (() => {
     return invokeJson(apiKey, cfg, prompt, payload, schema, opts);
   }
 
-  return { resolveCandidateModels, listAvailableModels, enhanceProfileText, generatePlan, adjustPlan, DEFAULT_FALLBACK_MODELS };
+  return { resolveCandidateModels, isValidModelId, clearModelCache, listAvailableModels, enhanceProfileText, generatePlan, adjustPlan, DEFAULT_FALLBACK_MODELS };
 })();

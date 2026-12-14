@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.4.0**);
+automatic update. These steps move an existing install to the current release (**v1.4.1**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.4.0`
+   - version shows `v1.4.1`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,22 +65,19 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.4.0 specifically
+## Upgrading to v1.4.1 specifically
 
-- **No data migration.** Properties, calendars, `coach_meta` tags and the coaching engine are
-  unchanged. Re-run the installer or copy `src/` as usual.
-- **New: Improve with AI** buttons on the training-goals and weekly-schedule fields. They
-  rewrite rough notes into a clearer 500-character description; review the text and press
-  **Save my profile** (nothing is saved automatically).
-- **New: live model list.** Profile → **Load available models** fetches every model your Gemini
-  API key can call (paid tiers included); **Auto** still selects the newest free Flash model.
-  The list is cached for 6 hours; press the button again to refresh.
-- **Developer checks:** `node tests/check-code-quality.js` now validates syntax, comments, unique
-  GAS globals, guarded endpoints and AI route exports; CI runs it too. See
-  [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md).
-- **Carried from v1.3.0:** editorial forest/amber palette, serif display type, trail-running
-  hero photo, five-stage text bar and light/dark themes. If you want zero third-party page
-  requests, remove the font `<link>` and hero `<img>` (see [`DESIGN_NOTES.md`](DESIGN_NOTES.md)).
+- **Security patch; no data migration.** Re-run the installer or copy `src/` as usual. Details:
+  [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md).
+- **Strava reconnect:** the app now requires the **full** localhost redirect URL (it includes
+  `state` and `code`). Pasting only the code, or an old URL, is rejected with a clear message.
+  If you already connected Strava, no action is needed until you reconnect.
+- **AI models:** saved model IDs are validated; if you had a non-standard value saved, open
+  **Athlete Profile & AI**, press **Load available models**, choose a model and save. `Auto` now
+  only picks free Flash models; premium models are manual choices from the fetched list.
+- **Installer:** `clasp` now defaults to the validated version `3.4.1` instead of `latest`.
+- **Carried from v1.4.0/v1.3.0:** Improve-with-AI profile buttons, live model list, editorial
+  forest/amber UI, five-stage text bar, light/dark themes and hero photo.
 - **APK:** no new APK is needed; it opens your saved `/exec` URL.
 
 ---
@@ -89,10 +86,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.4.0
+git checkout v1.4.1
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.4.0"
-clasp deploy --description "v1.4.0"
+clasp version "v1.4.1"
+clasp deploy --description "v1.4.1"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -101,7 +98,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.4.0`.
+- Dashboard footer shows `v1.4.1`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

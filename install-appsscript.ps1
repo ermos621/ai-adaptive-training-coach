@@ -44,7 +44,7 @@ param(
   [switch]$NoDeploy,
   [switch]$DryRun,
   [switch]$UseNoLocalhostLogin,
-  [string]$ClaspTag = 'latest'
+  [string]$ClaspTag = '3.4.1'   # pinned to the version validated with this repo
 )
 
 $ErrorActionPreference = 'Stop'

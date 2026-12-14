@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -185,8 +185,9 @@ const Auth = (() => {
   }
   function isOwner() {
     const { effective, active } = emails();
-    if (!active) return false;              // anonymous / unknown caller
-    if (!effective) return true;            // cannot resolve owner email; active user exists
+    // Fail closed: both identities must be known and match. Never allow an
+    // unverifiable caller through just because the owner email could not be read.
+    if (!active || !effective) return false;
     return active.toLowerCase() === effective.toLowerCase();
   }
   function assertOwner() {

@@ -617,8 +617,8 @@
           <h2>2. Connect your Strava account</h2>
           <p class="section-intro">You only need to do this once.</p>
           <button class="btn btn-secondary js-action" onclick="openStravaOAuth(this)">Open Strava authorisation</button>
-          <p class="muted" style="margin-top:16px">After you approve, your browser may show a <strong>localhost error page</strong>. That is normal. Copy the whole address from the address bar and paste it below.</p>
-          <label for="stravaRedirectUrl">Paste redirected localhost URL (or the code)</label>
+          <p class="muted" style="margin-top:16px">After you approve, your browser may show a <strong>localhost error page</strong>. That is normal. Copy the <strong>full</strong> address from the address bar (it includes <code>state</code> and <code>code</code>) and paste it below.</p>
+          <label for="stravaRedirectUrl">Paste the full redirected localhost URL</label>
           <input type="text" id="stravaRedirectUrl" autocomplete="off" spellcheck="false" placeholder="http://localhost/exchange_token?state=&amp;code=...">
           <div class="btn-row">
             <button class="btn btn-primary js-action" onclick="finishStravaConnect(this)">Connect Strava</button>
@@ -752,6 +752,10 @@
 
     function renderState(s) {
       STATE = s;
+      if (!s.secretsSet.gemini) {
+        MODELS = [];
+        MODELS_LOADED = false;
+      }
       document.getElementById('calNameSpan').textContent = s.calendarName;
       document.getElementById('versionLine').textContent = 'v' + (s.appVersion || '?') + ' (schema ' + (s.schemaVersion || 0) + ')';
 
@@ -1112,6 +1116,7 @@
     }
 
     function saveKeys(btn) {
+      const geminiChanged = !!document.getElementById('keyGemini').value.trim();
       const keys = {
         geminiKey: document.getElementById('keyGemini').value,
         stravaClientId: document.getElementById('keyStravaId').value,
@@ -1121,6 +1126,7 @@
       callServer('uiSaveApiKeys', [keys], btn, msg => {
         showToast(msg);
         ['keyGemini', 'keyStravaId', 'keyStravaSecret', 'keyHevy'].forEach(id => { document.getElementById(id).value = ''; });
+        if (geminiChanged) { MODELS = []; MODELS_LOADED = false; }
         loadState();
       });
     }

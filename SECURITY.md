@@ -1,5 +1,7 @@
 # Security Policy
 
+Latest audit and fixes: [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) (v1.4.1, 2026-12-14).
+
 ## Threat model
 
 This is a **single-user, self-hosted** Google Apps Script application. Each user copies the
@@ -29,7 +31,8 @@ Assets in scope:
 - **Script editors can read Script Properties.** Do not share edit access to your Apps Script
   project; that is equivalent to sharing your API keys.
 - **The Strava callback is `http://localhost/exchange_token`.** The authorisation code is copied
-  by hand through your browser. The app validates the OAuth `state` value when present.
+  by hand through your browser. The app **requires** the full redirect URL and rejects any
+  exchange whose OAuth `state` is missing or does not match the value it generated.
 - **Free-tier Gemini** may use prompts to improve Google's models. Do not use this app with a
   paid/confidential account if that is unacceptable.
 - **Rate limits are yours.** The app runs once a day by default; manually triggering it many

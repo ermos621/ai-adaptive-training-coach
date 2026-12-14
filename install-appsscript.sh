@@ -16,7 +16,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ROOT/src"
 CLASP_FILE="$ROOT/.clasp.json"
-CLASP_TAG="${CLASP_TAG:-latest}"
+CLASP_TAG="${CLASP_TAG:-3.4.1}"   # pinned to the version validated with this repo
 SCRIPT_ID=""
 NO_DEPLOY=0
 DRY_RUN=0

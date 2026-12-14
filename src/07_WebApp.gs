@@ -185,11 +185,16 @@ function uiSaveApiKeys(keys) {
   const stravaSecret = validSecret_(payload.stravaClientSecret, 'Strava client secret', 10);
   const hevy = validSecret_(payload.hevyKey, 'Hevy API key', 8);
 
-  if (gemini) props.setProperty('GEMINI_API_KEY', gemini);
-  if (stravaId) {
-    if (!/^\d{2,12}$/.test(stravaId)) throw new Error('Strava client ID must be numeric (e.g. 123456).');
-    props.setProperty('STRAVA_CLIENT_ID', stravaId);
+  // Validate everything before writing anything, so a bad field never half-saves the form.
+  if (stravaId && !/^\d{2,12}$/.test(stravaId)) {
+    throw new Error('Strava client ID must be numeric (e.g. 123456).');
   }
+
+  if (gemini) {
+    props.setProperty('GEMINI_API_KEY', gemini);
+    AIRouter.clearModelCache(); // keys are account-specific: never reuse another account's model list
+  }
+  if (stravaId) props.setProperty('STRAVA_CLIENT_ID', stravaId);
   if (stravaSecret) props.setProperty('STRAVA_CLIENT_SECRET', stravaSecret);
   if (hevy) props.setProperty('HEVY_API_KEY', hevy);
   return 'API keys saved to your private script properties.';
@@ -204,6 +209,7 @@ function uiClearHevyKey() {
 function uiClearGeminiKey() {
   Auth.assertOwner();
   PropertiesService.getScriptProperties().deleteProperty('GEMINI_API_KEY');
+  AIRouter.clearModelCache();
   return 'Gemini API key removed.';
 }
 
@@ -233,6 +239,10 @@ function uiSaveProfile(p) {
   const ftpWatts = intInRange_(payload.ftpWatts, 0, Config.DEFAULTS.PROFILE_LIMITS.ftpWatts, 'FTP watts');
   const goals = cleanText_(payload.goals, 500, 'Goals');
   const schedulePrefs = cleanText_(payload.schedulePrefs, 500, 'Schedule preferences');
+  const llmModel = cleanText_(payload.llmModel || 'auto', 80, 'AI model') || 'auto';
+  if (llmModel !== 'auto' && !AIRouter.isValidModelId(llmModel)) {
+    throw new Error('AI model id is invalid. Press "Load available models" and choose a model from the list.');
+  }
 
   if (nextCalName !== prevCalName) props.deleteProperty('TRAINING_CALENDAR_ID');
 
@@ -242,7 +252,7 @@ function uiSaveProfile(p) {
   props.setProperty('USER_MAX_HR', String(maxHR));
   props.setProperty('USER_RESTING_HR', String(restingHR));
   props.setProperty('USER_FTP_WATTS', String(ftpWatts));
-  props.setProperty('LLM_MODEL', cleanText_(payload.llmModel || 'auto', 80, 'AI model') || 'auto');
+  props.setProperty('LLM_MODEL', llmModel);
   props.setProperty('AUTO_MODEL_FALLBACK', String(!!payload.autoModelFallback));
   props.setProperty('INCLUDE_NUTRITION', String(!!payload.includeNutrition));
   props.setProperty('NOTIFY_EMAIL_ON_EDIT', String(!!payload.notifyEmail));
@@ -293,19 +303,26 @@ function parseOAuthInput_(input) {
   const raw = String(input === undefined || input === null ? '' : input).trim();
   const codeMatch = raw.match(/[?&]code=([^&\s]+)/);
   const stateMatch = raw.match(/[?&]state=([^&\s]+)/);
-  return {
-    code: codeMatch ? decodeURIComponent(codeMatch[1]) : raw,
-    state: stateMatch ? decodeURIComponent(stateMatch[1]) : ''
-  };
+  let code = '';
+  let state = '';
+  try {
+    code = codeMatch ? decodeURIComponent(codeMatch[1]) : '';
+    state = stateMatch ? decodeURIComponent(stateMatch[1]) : '';
+  } catch (e) {
+    throw new Error('That URL could not be read. Copy the full redirected localhost URL again.');
+  }
+  return { code: code, state: state };
 }
 
 function uiConnectStrava(redirectUrlOrCode) {
   Auth.assertOwner();
   if (!redirectUrlOrCode || !String(redirectUrlOrCode).trim()) {
-    throw new Error('Paste the redirected localhost URL (or the raw code).');
+    throw new Error('Paste the full redirected localhost URL from the address bar.');
   }
   const parsed = parseOAuthInput_(redirectUrlOrCode);
-  if (!parsed.code) throw new Error('No authorization code found in that URL.');
+  if (!parsed.code || !parsed.state) {
+    throw new Error('Paste the full redirected localhost URL — it must include both state and code.');
+  }
   exchangeStravaCode(parsed.code, parsed.state);
   return 'Strava connected. Refresh token saved.';
 }

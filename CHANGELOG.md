@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-14
+Security audit fixes. Full findings and residual notes: [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md).
+
+### Fixed
+- **Owner guard now fails closed:** if either the active or effective Google email cannot be
+  resolved, requests are rejected instead of allowing an unverifiable caller.
+- **Strava OAuth CSRF:** the `state` parameter is now required and must match the generated value;
+  code-only redirect input is rejected, and state is consumed after a successful exchange.
+- **AI model ID validation:** saved model IDs must match `[A-Za-z0-9][A-Za-z0-9._-]{0,79}` and are
+  URL-encoded before building the Gemini endpoint (no path injection). Invalid/legacy values now
+  fail with a clear error.
+- **Model cache isolation:** changing or removing the Gemini key clears the model-list caches, and
+  the Profile UI resets its options, so one account's model list cannot leak into another's.
+- **Auto model selection:** `Auto` now considers only Flash/Flash-Lite models; premium tiers such as
+  `hydrogen` remain available only through the fetched model list/manual selection.
+- **Installer supply chain:** `clasp` is pinned to the validated version `3.4.1` (override with
+  `-ClaspTag` / `CLASP_TAG`), no longer `@latest`.
+- **Atomic key save:** `uiSaveApiKeys` validates all fields before writing any property.
+- **OAuth UX/docs:** API Connections and the guides now instruct users to paste the full localhost
+  URL (state + code); code-only input and old URLs are rejected.
+
+### Verified
+- 19 test suites (new: owner fail-closed, OAuth state match/missing/consumed, model ID validation,
+  cache invalidation, Auto excludes premium models).
+- `check-code-quality` (9 scripts, 18 guarded endpoints), `check-installers` (now asserts the clasp
+  pin), UI syntax/theme checks, docs links, secret scan, and Git history secret scan all pass.
+
 ## [1.4.0] - 2026-12-14
 Profile prompt helpers, live model discovery and a code-quality gate for future edits.
 

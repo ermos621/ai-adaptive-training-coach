@@ -40,6 +40,12 @@ for (const [name, text] of [['ps1', ps1], ['sh', sh]]) {
 }
 ok('installers upload, deploy and write .clasp.json');
 
+// The installer downloads and executes clasp from npm: pin the version instead of @latest.
+if (!/\[string\]\$ClaspTag\s*=\s*'\d+\.\d+\.\d+'/.test(ps1)) fail('ps1 installer must pin a clasp version, not latest');
+if (!/CLASP_TAG="\$\{CLASP_TAG:-\d+\.\d+\.\d+\}"/.test(sh)) fail('sh installer must pin a clasp version, not latest');
+if (/@google\/clasp@latest/.test(ps1 + sh)) fail('installers must not use @google/clasp@latest');
+ok('clasp version pinned in both installers');
+
 if (!/install-appsscript\.ps1/.test(cmd)) fail('install-appsscript.cmd does not call the PowerShell installer');
 ok('Windows wrapper points at the PowerShell installer');
 
