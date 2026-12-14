@@ -7,13 +7,26 @@
 
 ## Running the tests
 ```bash
-node tests/run-tests.js        # 15 suites (unit, integration, security, timezone)
+node tests/run-tests.js        # 17 suites (unit, integration, security, models, timezone)
 node tests/check-ui-syntax.js  # inline web-app JS + accessibility contract
 node tests/check-ui-theme.js   # light/dark contrast, 5-stage text size, hero photo, a11y contract
+node tests/check-code-quality.js # syntax, unique globals, comments, guarded ui* endpoints
 node tests/check-docs.js       # README/docs links, anchors, required sections
 node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell parser)
 node tests/secret-scan.js      # fails on committed key-shaped strings
 ```
+
+The harness loads every `src/*.gs` file into a VM sandbox with mocked GAS services and runs
+17 suites: the built-in `runSelfTests()`, the 0-token gatekeeper path, the AI patch path,
+provider dedupe, dashboard serialisation, calendar-ownership safety, run telemetry, the
+owner guard, model fallback, manifest integrity, model discovery, profile-text enhancement,
+and the time-zone boundary.
+
+The harness pins its own time zone to `Europe/London` (the manifest time zone) because Apps
+Script evaluates dates in the script time zone. Do not remove that pin without replacing every
+date fixture with explicit UTC instants.
+
+CI runs the same command on Node 20 for several host time zones. Keep the suite green.
 
 ## The Android app
 `android/` is a small Java launcher (Chrome Custom Tabs) for Android 8.0+. Build it with:
@@ -41,16 +54,13 @@ install/update path for end users. If you change the file list in `src/`, update
 `REQUIRED` in both installers and the repository layout in `README.md` — `tests/check-installers.js`
 will catch a missing file list entry, a broken script, or a secret accidentally added there.
 Never commit `.clasp.json` or `.clasprc.json`; both are gitignored.
-The harness loads every `src/*.gs` file into a VM sandbox with mocked GAS services and runs
-12 suites: the built-in `runSelfTests()`, the 0-token gatekeeper path, the AI patch path,
-provider dedupe, dashboard serialisation, calendar-ownership safety, run telemetry, the
-owner guard, model fallback, manifest integrity, and the time-zone boundary.
 
-The harness pins its own time zone to `Europe/London` (the manifest time zone) because Apps
-Script evaluates dates in the script time zone. Do not remove that pin without replacing every
-date fixture with explicit UTC instants.
-
-CI runs the same command on Node 20 for several host time zones. Keep the suite green.
+## Manual edits and comments
+Before editing a script, read [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md). GAS shares one
+global scope across all `.gs` files, so never duplicate top-level `function` or `const` names.
+Every `.gs` file needs a `/** ... */` purpose header and meaningful comments; every new `ui*`
+endpoint must call `Auth.assertOwner()` first. `node tests/check-code-quality.js` enforces these
+rules and compiles every script, so run it after any manual editing.
 
 ## Making a change
 1. Branch from `main` (`fix/…`, `feat/…`).

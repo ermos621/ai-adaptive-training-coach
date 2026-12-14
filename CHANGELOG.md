@@ -3,6 +3,36 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-14
+Profile prompt helpers, live model discovery and a code-quality gate for future edits.
+
+### Added
+- **Improve with AI** buttons beside *Your training goals* and *Your usual weekly schedule*.
+  `uiEnhanceProfileText()` / `AIRouter.enhanceProfileText()` rewrite rough notes into a
+  specific, coach-friendly description (main goal, event/date, priorities, constraints;
+  days/times, long-session day, rest days, commitments, session limits). It never invents
+  injuries, races or availability; output is capped at 500 chars, shown in the textarea for
+  review, and saved only when the user presses **Save my profile**.
+- **Live model list:** `AIRouter.listAvailableModels()` + `uiGetAvailableModels()` read the
+  Gemini `/models` endpoint at setup and list every model callable with `generateContent` —
+  including paid Pro/premium tiers (e.g. `gemini-3.5-pro`, `gemini-4-hydrogen`) — free Flash
+  models first. The Profile tab loads the list automatically when a Gemini key is saved and
+  has a **Load available models** button (refresh bypasses the 6-hour cache). `Auto` remains
+  the default and keeps choosing the newest free Flash model.
+- **`tests/check-code-quality.js`:** fails on `.gs` syntax errors, missing file-level purpose
+  headers, fewer than three comment lines, duplicate global functions/consts (GAS shares one
+  global scope), debug leftovers (`debugger`, `console.log`, TODO/FIXME/XXX), any `ui*` or
+  `getDashboardState` endpoint without `Auth.assertOwner()`, or an unexported AI route.
+- **`docs/DEVELOPER_GUIDE.md`:** where to edit prompts, models, endpoints, calendar logic and
+  tests; how to run all checks; rules for adding a new endpoint/model/prompt.
+
+### Changed
+- Profile AI model select no longer hardcodes only two aliases: it starts with **Auto** and is
+  populated from the account's live model list; a previously saved custom model is preserved.
+- Version bumped to 1.4.0. No data migration; existing profiles and calendars are unchanged.
+- Test count is now 17 Node suites; CI runs the quality gate in addition to UI, theme, docs,
+  installer and secret checks.
+
 ## [1.3.0] - 2026-12-14
 Editorial sports redesign — luxury outdoor-inspired palette, serif display typography, a real
 trail-running hero photograph, and a five-stage text-size bar.

@@ -448,7 +448,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.3.0');
+    assert.strictEqual(state.appVersion, '1.4.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -668,6 +668,8 @@ function runSuite() {
     assert.throws(() => vm.runInContext('uiSaveApiKeys({ geminiKey: "x" })', sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext('uiClearStrava()', sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext('uiRunDailyCoach()', sandbox), /Not authorised/);
+    assert.throws(() => vm.runInContext("uiEnhanceProfileText('goals', 'run faster')", sandbox), /Not authorised/);
+    assert.throws(() => vm.runInContext('uiGetAvailableModels()', sandbox), /Not authorised/);
   });
 
   test('12. AIRouter falls through a model-specific 400 to the next candidate', () => {
@@ -749,6 +751,62 @@ function runSuite() {
     assert.strictEqual(after, 17);
     assert.strictEqual(before < 17, true, '16:30 local must evaluate "yesterday"');
     assert.strictEqual(after < 17, false, '17:30 local must evaluate "today"');
+  });
+
+  test('16. listAvailableModels() returns every generateContent model, free first, including paid tiers', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    const models = [
+      { name: 'models/gemini-3.5-pro', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-4-hydrogen', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-flash-lite-latest', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }
+    ];
+    env.setFetchRouter((url) => {
+      if (url.includes('/v1beta/models?')) return { status: 200, body: { models } };
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const ids = vm.runInContext("AIRouter.listAvailableModels('gkey', { refresh: true })", sandbox);
+    assert.ok(ids.includes('gemini-3.5-pro'), 'paid pro model missing');
+    assert.ok(ids.includes('gemini-4-hydrogen'), 'premium model missing');
+    assert.ok(ids.includes('gemini-flash-latest'), 'free flash model missing');
+    assert.strictEqual(ids.includes('text-embedding-004'), false, 'embedding-only model should be excluded');
+    assert.strictEqual(ids[0], 'gemini-flash-latest', 'free Flash should be listed first');
+
+    const api = vm.runInContext('uiGetAvailableModels(true)', sandbox);
+    assert.ok(Array.isArray(api.models) && api.models.includes('gemini-3.5-pro'), 'endpoint should return fetched models');
+  });
+
+  test('17. uiEnhanceProfileText() rewrites notes with the selected model and validates input', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore, fetchCalls } = env;
+    seedKeys(propsStore);
+    propsStore.set('LLM_MODEL', 'gemini-3.5-pro');
+    env.setFetchRouter((url) => {
+      if (url.includes('/v1beta/models?')) {
+        return { status: 200, body: { models: [{ name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] }] } };
+      }
+      if (url.includes(':generateContent')) {
+        return {
+          status: 200,
+          body: { candidates: [{ content: { parts: [{ text: JSON.stringify({ enhanced: 'Build half-marathon fitness with three runs and two strength sessions each week; finish under 1:50 while staying injury-free.' }) }] } }] }
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const enhanced = vm.runInContext("uiEnhanceProfileText('goals', 'run a half marathon faster and get stronger')", sandbox);
+    assert.ok(/half-marathon/.test(enhanced), 'enhanced text not returned');
+    assert.ok(fetchCalls.some(c => c.url.includes('gemini-3.5-pro:generateContent')), 'selected model was not used');
+
+    const schedule = vm.runInContext("uiEnhanceProfileText('schedule', 'Mon Wed Fri mornings, long run Sunday')", sandbox);
+    assert.ok(/half-marathon/.test(schedule), 'schedule enhancement not returned');
+
+    assert.throws(() => vm.runInContext("uiEnhanceProfileText('bogus', 'some notes')", sandbox), /Unknown profile field/);
+    assert.throws(() => vm.runInContext("uiEnhanceProfileText('goals', 'hi')", sandbox), /Write a few words/);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.3.0**);
+automatic update. These steps move an existing install to the current release (**v1.4.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.3.0`
+   - version shows `v1.4.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,25 +65,23 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.3.0 specifically
+## Upgrading to v1.4.0 specifically
 
-- **Appearance-only release; no data migration.** Properties, calendar events, the `coach_meta`
-  tag format and the coaching engine are unchanged. Re-run the installer or copy `src/` as usual.
-- **New hero photo and typeface:** the interface now loads its serif typeface from Google Fonts
-  and its hero photograph from Pexels (`images.pexels.com`). Both are ordinary HTTPS asset
-  requests and no account data is sent. If you want zero third-party page requests, remove the
-  font `<link>` and the hero `<img>` in `src/Index.html`; the page falls back to Georgia/system
-  sans and the dark hero surface. See [`DESIGN_NOTES.md`](DESIGN_NOTES.md).
-- **Five-stage text bar:** replaces the old two-state toggle. Old saved `standard`/`large`
-  preferences migrate automatically to stages 2/4. The **Dark mode / Light mode** button now
-  describes the next action rather than being a pressed toggle.
-- **Dark is now the reference palette:** deep forest/charcoal with amber-bronze accents; light
-  mode is warm stone/ivory with bronze accents. All previous bright blue/cyan controls are gone.
-- **APK:** no new APK is needed. The launcher opens your saved `/exec` URL, so the redesigned web
-  app appears immediately.
-- **If you are upgrading from v1.2.0 or older** and have not yet added races or HR/FTP values,
-  add them in the app: taper length depends on race type and the zone table depends on max/resting
-  HR + FTP.
+- **No data migration.** Properties, calendars, `coach_meta` tags and the coaching engine are
+  unchanged. Re-run the installer or copy `src/` as usual.
+- **New: Improve with AI** buttons on the training-goals and weekly-schedule fields. They
+  rewrite rough notes into a clearer 500-character description; review the text and press
+  **Save my profile** (nothing is saved automatically).
+- **New: live model list.** Profile → **Load available models** fetches every model your Gemini
+  API key can call (paid tiers included); **Auto** still selects the newest free Flash model.
+  The list is cached for 6 hours; press the button again to refresh.
+- **Developer checks:** `node tests/check-code-quality.js` now validates syntax, comments, unique
+  GAS globals, guarded endpoints and AI route exports; CI runs it too. See
+  [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md).
+- **Carried from v1.3.0:** editorial forest/amber palette, serif display type, trail-running
+  hero photo, five-stage text bar and light/dark themes. If you want zero third-party page
+  requests, remove the font `<link>` and hero `<img>` (see [`DESIGN_NOTES.md`](DESIGN_NOTES.md)).
+- **APK:** no new APK is needed; it opens your saved `/exec` URL.
 
 ---
 
@@ -91,10 +89,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.3.0
+git checkout v1.4.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.3.0"
-clasp deploy --description "v1.3.0"
+clasp version "v1.4.0"
+clasp deploy --description "v1.4.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -103,7 +101,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.3.0`.
+- Dashboard footer shows `v1.4.0`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

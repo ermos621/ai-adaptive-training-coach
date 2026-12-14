@@ -249,6 +249,41 @@ function uiSaveProfile(p) {
   return 'Athlete profile & AI preferences saved.';
 }
 
+/**
+ * Loads the model ids available to the saved Gemini API key (all tiers, not only Flash).
+ * Called by the Profile tab when the user presses "Load available models" / first load.
+ * @param {boolean} [refresh] bypass the 6-hour cache
+ * @returns {{models: string[]}}
+ */
+function uiGetAvailableModels(refresh) {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = props.getProperty('GEMINI_API_KEY');
+  if (!apiKey) throw new Error('Save your Gemini API key in API Connections first, then load models.');
+  return { models: AIRouter.listAvailableModels(apiKey, { refresh: !!refresh }) };
+}
+
+/**
+ * Rewrites rough goals/schedule notes into a clearer coach-facing description.
+ * The user reviews the result in the textarea and must still press "Save my profile".
+ * @param {'goals'|'schedule'} field
+ * @param {string} text
+ * @returns {string} improved text
+ */
+function uiEnhanceProfileText(field, text) {
+  Auth.assertOwner();
+  if (field === 'schedulePrefs') field = 'schedule';
+  if (field !== 'goals' && field !== 'schedule') throw new Error('Unknown profile field.');
+  const clean = cleanText_(text, 500, 'Notes');
+  if (clean.length < 3) throw new Error('Write a few words first, then try Improve with AI.');
+
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = props.getProperty('GEMINI_API_KEY');
+  if (!apiKey) throw new Error('Add your Gemini API key in API Connections first, then try Improve with AI.');
+  const cfg = Config.get();
+  return AIRouter.enhanceProfileText(field, clean, apiKey, cfg, { deadline: Date.now() + 90000 });
+}
+
 function uiGetStravaOAuthLink() {
   Auth.assertOwner();
   return getStravaAuthUrl();

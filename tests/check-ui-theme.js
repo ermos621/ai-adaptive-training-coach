@@ -96,7 +96,13 @@ const required = [
   ['hero sport photograph', /class="hero-photo"[\s\S]*?pexels-photo-5733614[\s\S]*?alt="A runner on a sunlit mountain trail"/],
   ['photo referrer protection', /referrerpolicy="no-referrer"/],
   ['photo credit', /Gr&eacute;gory Costa \/ Pexels/],
-  ['hero scrim for contrast', /--hero-scrim:/]
+  ['hero scrim for contrast', /--hero-scrim:/],
+  ['goals improve button', /onclick="enhanceField\('goals'/],
+  ['schedule improve button', /onclick="enhanceField\('schedule'/],
+  ['improve handler', /function enhanceField\(/],
+  ['model list loader', /function loadAvailableModels\(/],
+  ['model status region', /id="modelsStatus"[^>]*role="status"/],
+  ['dynamic model options', /function renderModelOptions\(/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

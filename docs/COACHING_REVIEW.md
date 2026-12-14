@@ -106,7 +106,7 @@ meets that definition. Section 5 lists what it still cannot do, honestly.
 ## 6. Verification
 
 ```
-node tests/run-tests.js        # 15 suites, all passing in UTC / Tokyo / Los Angeles
+node tests/run-tests.js        # 17 suites, all passing in UTC / Tokyo / Los Angeles
 node tests/check-ui-syntax.js  # inline UI JS + a11y contract
 node tests/check-docs.js       # documentation links/anchors/sections
 node tests/secret-scan.js      # no committed secrets

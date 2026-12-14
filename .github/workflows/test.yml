@@ -41,6 +41,9 @@ jobs:
       - name: Theme contrast, text sizes, hero photo & accessibility
         run: node tests/check-ui-theme.js
 
+      - name: Code quality (syntax, globals, comments, guarded endpoints)
+        run: node tests/check-code-quality.js
+
       - name: Secret scan
         run: node tests/secret-scan.js
 

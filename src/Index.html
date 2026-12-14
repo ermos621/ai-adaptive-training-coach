@@ -259,6 +259,16 @@
     .btn:disabled { opacity: 0.55; cursor: wait; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .btn-row .btn-primary { min-width: 160px; }
+    .btn-small { min-height: 44px; padding: 8px 16px; font-size: 0.82rem; }
+    .field-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .field-head label { margin-bottom: 6px; }
+    .field-hint { margin: 7px 0 0; color: var(--muted); font-size: 0.84rem; }
+    .model-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;
+    }
 
     /* Forms */
     label, .field-label {
@@ -535,10 +545,18 @@
         <div class="card">
           <h2>About you and your training</h2>
           <p class="section-intro">A few details help your coach build sessions that suit you.</p>
-          <label for="profGoals">Your training goals</label>
+          <div class="field-head">
+            <label for="profGoals">Your training goals</label>
+            <button type="button" class="btn btn-secondary btn-small" onclick="enhanceField('goals', this)">Improve with AI</button>
+          </div>
           <textarea id="profGoals" maxlength="500" placeholder="e.g. Hybrid endurance + strength build"></textarea>
-          <label for="profSchedule">Your usual weekly schedule</label>
+          <p class="field-hint">Include your main goal, target event or date, priorities and what success looks like.</p>
+          <div class="field-head">
+            <label for="profSchedule">Your usual weekly schedule</label>
+            <button type="button" class="btn btn-secondary btn-small" onclick="enhanceField('schedule', this)">Improve with AI</button>
+          </div>
           <textarea id="profSchedule" maxlength="500" placeholder="e.g. Mon-Sat mornings, Sun Long Run, Fri Rest"></textarea>
+          <p class="field-hint">Include available days and times, long-session day, rest days, fixed commitments and session length.</p>
           <div class="row">
             <div><label for="profCalName">Calendar name</label><input type="text" id="profCalName" maxlength="80"></div>
             <div><label for="profMaxHR">Maximum heart rate (bpm)</label><input type="number" id="profMaxHR" min="120" max="230" step="1"></div>
@@ -548,9 +566,12 @@
           <label for="profModel">AI model</label>
           <select id="profModel">
             <option value="auto">Auto &mdash; newest free Gemini Flash (recommended)</option>
-            <option value="gemini-flash-latest">gemini-flash-latest (stable rolling alias)</option>
-            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (high-quota alias)</option>
           </select>
+          <div class="model-bar">
+            <button type="button" class="btn btn-secondary btn-small" onclick="loadAvailableModels(this, true)">Load available models</button>
+            <span class="muted small" id="modelsStatus" role="status">Models are loaded from your Gemini account.</span>
+          </div>
+          <p class="field-hint">Auto picks the newest free Flash model. Loading fetches every model your API key can use, including paid tiers.</p>
           <div class="checkline"><input type="checkbox" id="profFallback"><label for="profFallback">Use another free model if the daily limit is reached</label></div>
           <div class="checkline"><input type="checkbox" id="profNutrition"><label for="profNutrition">Include food and calorie suggestions in my workouts</label></div>
           <div class="checkline"><input type="checkbox" id="profEmail"><label for="profEmail">Email me when my plan changes</label></div>
@@ -620,6 +641,8 @@
 
   <script>
     let STATE = null;
+    let MODELS = [];
+    let MODELS_LOADED = false;
 
     const CONFIRMATIONS = {
       hevy: 'Remove the Hevy Pro API key? Free Hevy via Strava will keep working.',
@@ -767,6 +790,14 @@
       renderRaces(s.races || []);
       renderProfile(s);
       renderKeyPlaceholders(s);
+
+      if (s.secretsSet.gemini && !MODELS_LOADED) {
+        MODELS_LOADED = true;
+        loadAvailableModels(null, false);
+      } else if (!s.secretsSet.gemini) {
+        const status = document.getElementById('modelsStatus');
+        if (status) status.textContent = 'Add a Gemini key in API Connections, then load models.';
+      }
     }
 
     function renderTimeZone(s) {
@@ -877,16 +908,71 @@
       document.getElementById('profRestHR').value = p.restingHR;
       document.getElementById('profFTP').value = p.ftpWatts;
 
-      const sel = document.getElementById('profModel');
       const modelVal = p.llmModel || 'auto';
-      if (!Array.prototype.some.call(sel.options, o => o.value === modelVal)) {
-        sel.add(new Option(modelVal, modelVal));
-      }
-      sel.value = modelVal;
+      renderModelOptions(MODELS, modelVal);
 
       document.getElementById('profFallback').checked = !!p.autoModelFallback;
       document.getElementById('profNutrition').checked = !!p.includeNutrition;
       document.getElementById('profEmail').checked = !!p.notifyEmail;
+    }
+
+    function renderModelOptions(models, selected) {
+      const sel = document.getElementById('profModel');
+      if (!sel) return;
+      const wanted = selected || sel.value || 'auto';
+      sel.innerHTML = '<option value="auto">Auto — newest free Gemini Flash (recommended)</option>';
+      (models || []).forEach(id => {
+        if (id && id !== 'auto' && !Array.prototype.some.call(sel.options, o => o.value === id)) {
+          sel.add(new Option(id, id));
+        }
+      });
+      if (wanted !== 'auto' && !Array.prototype.some.call(sel.options, o => o.value === wanted)) {
+        sel.add(new Option(wanted + ' (saved)', wanted));
+      }
+      sel.value = wanted;
+    }
+
+    function loadAvailableModels(btn, force) {
+      const status = document.getElementById('modelsStatus');
+      if (!STATE || !STATE.secretsSet.gemini) {
+        if (status) status.textContent = 'Add a Gemini key in API Connections, then load models.';
+        showToast('Add your Gemini API key first.', true);
+        return;
+      }
+      setBusy(btn, true);
+      if (status) status.textContent = 'Loading models from your Gemini account…';
+      google.script.run
+        .withSuccessHandler(res => {
+          setBusy(btn, false);
+          MODELS = (res && res.models) || [];
+          renderModelOptions(MODELS, (STATE && STATE.profile && STATE.profile.llmModel) || 'auto');
+          if (status) status.textContent = MODELS.length + ' model(s) available to your API key.';
+          if (btn) showToast('Model list updated.');
+        })
+        .withFailureHandler(err => {
+          setBusy(btn, false);
+          if (status) status.textContent = 'Could not load models. Check your Gemini key and connection.';
+          showToast(err && err.message ? err.message : String(err), true);
+        })
+        .uiGetAvailableModels(!!force);
+    }
+
+    function enhanceField(field, btn) {
+      const el = document.getElementById(field === 'goals' ? 'profGoals' : 'profSchedule');
+      const notes = (el.value || '').trim();
+      if (notes.length < 3) {
+        showToast('Write a few words first, then try Improve with AI.', true);
+        el.focus();
+        return;
+      }
+      showToast('Improving your text with AI…');
+      callServer('uiEnhanceProfileText', [field, notes], btn, text => {
+        if (typeof text === 'string' && text) {
+          el.value = text;
+          el.focus();
+          showToast('Improved. Review it, then choose Save my profile.');
+        }
+      });
     }
 
     function renderKeyPlaceholders(s) {
