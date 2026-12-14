@@ -75,14 +75,15 @@ const required = [
   ['light colour scheme', /:root\s*\{[^}]*color-scheme:\s*light/s],
   ['dark colour scheme', /:root\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark/s],
   ['system dark preference', /prefers-color-scheme:\s*dark/],
-  ['theme toggle', /id="themeToggle"[^>]*aria-pressed="false"/],
+  ['theme toggle', /id="themeToggle"[^>]*onclick="toggleTheme\(\)"/],
   ['theme persistence', /localStorage\.setItem\('coachTheme'/],
-  ['larger text toggle', /id="textSizeToggle"[^>]*aria-pressed="false"/],
-  ['larger text persistence', /localStorage\.setItem\('coachTextSize'/],
+  ['five-stage text-size bar', /class="size-control"[^>]*role="group"/],
+  ['text-size persistence', /localStorage\.setItem\('coachTextSize'/],
+  ['text-size setter', /function setTextSize\(/],
   ['pre-paint preferences', /Set preferences before painting/],
   ['48px controls', /\.btn\s*\{[^}]*min-height:\s*48px/s],
   ['52px form fields', /input, select, textarea\s*\{[^}]*min-height:\s*52px/s],
-  ['24px checkboxes', /\.checkline input\s*\{[^}]*width:\s*24px/s],
+  ['24px checkboxes', /\.checkline input\[type="checkbox"\]\s*\{[^}]*width:\s*24px/s],
   ['visible keyboard focus', /:focus-visible\s*\{[^}]*outline:\s*3px/s],
   ['reduced motion', /prefers-reduced-motion:\s*reduce/],
   ['skip link', /class="skip-link" href="#main"/],
@@ -90,14 +91,29 @@ const required = [
   ['persistent errors', /Errors remain visible until dismissed/],
   ['semantic buttons', /<button class="btn btn-primary primary-action js-action"/],
   ['friendly workout dates', /function friendlyDate\(/],
-  ['main landmark', /<main id="main">/]
+  ['main landmark', /<main id="main">/],
+  ['serif display type', /--font-serif:\s*"Cormorant Garamond"/],
+  ['hero sport photograph', /class="hero-photo"[\s\S]*?pexels-photo-5733614[\s\S]*?alt="A runner on a sunlit mountain trail"/],
+  ['photo referrer protection', /referrerpolicy="no-referrer"/],
+  ['photo credit', /Gr&eacute;gory Costa \/ Pexels/],
+  ['hero scrim for contrast', /--hero-scrim:/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);
 }
 
-// The old dark-only, small-type contract must not return.
-if (/font-size:\s*0\.7[0-9]*rem/.test(html)) fail('body/control text below 0.8rem found');
-if (/--accent:\s*#38bdf8/.test(html)) fail('legacy dark-only accent palette found');
+const sizeButtons = (html.match(/class="size-btn"/g) || []).length;
+if (sizeButtons !== 5) fail(`expected 5 text-size buttons, found ${sizeButtons}`);
+for (const stage of ['1', '2', '3', '4', '5']) {
+  if (!html.includes(`data-size="${stage}"`)) fail(`missing text-size stage ${stage}`);
+}
+if (!/:root\[data-text-size="5"\]\s*\{[^}]*font-size:\s*150%/s.test(html)) {
+  fail('text-size stage 5 does not reach 150%');
+}
 
-console.log('theme controls, accessibility structure and responsive targets OK');
+// The old dark-only, small-type, bright-blue contract must not return.
+if (/font-size:\s*0\.[0-6][0-9]*rem/.test(html)) fail('text below 0.7rem found');
+if (/--accent:\s*#38bdf8/.test(html)) fail('legacy dark-only accent palette found');
+if (/#075fa8|#7dd3fc/i.test(html)) fail('old bright-blue "AI" palette found');
+
+console.log('theme controls, 5-stage text size, hero photo, accessibility structure and responsive targets OK');

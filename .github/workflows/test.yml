@@ -38,6 +38,9 @@ jobs:
       - name: Syntax-check the inline web app script
         run: node tests/check-ui-syntax.js
 
+      - name: Theme contrast, text sizes, hero photo & accessibility
+        run: node tests/check-ui-theme.js
+
       - name: Secret scan
         run: node tests/secret-scan.js
 

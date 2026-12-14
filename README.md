@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.2.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.3.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -43,6 +43,7 @@ After the walkthrough you will have:
 - A **`Training` Google Calendar** the coach owns and edits automatically.
 - **Every night at 10 PM** (your time zone): the coach checks what you actually did on Strava, compares it with what was planned, and adjusts the next 7 days. If you stayed on plan, it spends **0 AI tokens** and does nothing.
 - A **last-run panel**, so you can always see that the nightly robot ran (and whether it was stale).
+- **A considered, athlete-first interface:** light and dark themes, a five-stage text-size bar, editorial serif typography and a real trail-running hero photograph. See [Design notes](docs/DESIGN_NOTES.md).
 - **Optional Android launcher APK** (Android 8.0+, any 2018+ phone): install it, paste your `/exec` URL once, and launch the coach from your home screen — see [Android app (APK)](#android-app-apk).
 
 > **Important:** this is a **single-user, bring-your-own-project** app. Each person installs their own copy in their own Google account. There is no shared server and nobody else can see your data.
@@ -275,7 +276,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.2.0`
+   - **Description:** `v1.3.0`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -311,7 +312,7 @@ When you change files, **do not** create a new deployment. Use **Deploy → Mana
    - **Strava Client ID** → the number from Step 1
    - **Strava Client Secret** → the long string from Step 1
    - **Hevy Pro API Key** → leave **empty** unless you have Hevy Pro (free Hevy works automatically through Strava)
-5. Click **Save API Keys**. You should see a blue toast: *"API keys saved to your private script properties."*
+5. Click **Save connection keys**. You should see a blue toast: *"API keys saved to your private script properties."*
 6. The placeholders change to **"Saved ✓"** — that means the keys are stored.
 
 > Keys are saved in your project's **Script Properties** (Project Settings → Script Properties), not in the web page and not in GitHub. You can clear any of them later with the red **Clear …** buttons.
@@ -324,7 +325,7 @@ This is a one-time, three-part dance. Read all three parts before starting.
 
 ### 8.1 Authorise
 
-1. Still on **API Connections**, click **1. Open Strava Authorize Page**.
+1. Still on **API Connections**, click **1. Open Strava authorisation**.
 2. A new tab opens on strava.com. Sign in if asked.
 3. Click **Authorize** (it may say "Authorize AI Training Coach"). If Strava shows an app-approval screen, accept the **activity read** permission.
 4. Your browser now goes to:
@@ -347,7 +348,7 @@ This is a one-time, three-part dance. Read all three parts before starting.
 3. Click **2. Connect Strava**.
 4. You should see: *"Strava connected. Refresh token saved."*
 
-> Pasting only the `code` value also works. The app validates the `state` parameter when present, so a URL from an old attempt may be rejected — if that happens, click **1. Open Strava Authorize Page** again and use the newest URL.
+> Pasting only the `code` value also works. The app validates the `state` parameter when present, so a URL from an old attempt may be rejected — if that happens, click **1. Open Strava authorisation** again and use the newest URL.
 
 ### If it fails
 
@@ -368,10 +369,10 @@ This is a one-time, three-part dance. Read all three parts before starting.
    - **Weekly Schedule & Fixed Anchors** (e.g. "Mon–Sat mornings, Sun long run, Fri rest")
    - **Max HR (bpm)**, **Resting HR (bpm)**, **Cycling FTP (Watts, optional)**
    - Keep **Auto-fallback** ticked, and tick **Email me a short summary** if you want digests
-   - Click **Save Profile**
+   - Click **Save my profile**
 3. **Optional:** open **Season & Races** and add a goal race (A or B priority). Races lock `[RACE]` days and switch the coach into Base → Specificity → Taper → Post-Race phases.
-4. Back on **Dashboard**, click **Verify Setup**. Expect a green toast listing your active Gemini models.
-5. Click **Generate 14-Day Plan**. The first run may take **30–90 seconds** while it creates/uses your `Training` calendar and asks Gemini for a plan.
+4. Back on **Dashboard**, click **Check my setup**. Expect a green toast listing your active Gemini models.
+5. Click **Create a 14-day plan**. The first run may take **30–90 seconds** while it creates/uses your `Training` calendar and asks Gemini for a plan.
 6. Open <https://calendar.google.com>, enable the **Training** calendar in the left sidebar, and check that workouts now exist with details like warm-up / main set / cooldown.
 
 > The coach skips any day that already has events, so it will never overwrite a day you have already filled.
@@ -380,9 +381,9 @@ This is a one-time, three-part dance. Read all three parts before starting.
 
 ## Step 10 — Turn on the nightly coach
 
-1. On **Dashboard**, click **Enable 10 PM Auto-Sync**.
+1. On **Dashboard**, click **Turn on nightly updates**.
 2. The toast confirms: *"Nightly 10:00 PM auto-sync enabled."*
-3. The badge at the top changes to **Auto-sync: 10 PM ON**.
+3. The badge at the top changes to **Nightly updates: On**.
 4. That's it. From tonight, the coach runs daily at **10 PM in your project time zone**:
 
    - **Before 17:00** (if you trigger it manually): evaluates **yesterday**, plans **today + 6 days**.
@@ -390,7 +391,7 @@ This is a one-time, three-part dance. Read all three parts before starting.
    - If nothing deviates from the plan: **0 AI calls**.
    - If something deviates (missed key session, big distance/duration gap, HR drift, ACWR spike, Sunday review, `[TIRED]`/`[SORE]`): the coach patches the plan and (if enabled) emails you a short summary.
 
-> You can run it on demand any time with **Run Coach Check Now**.
+> You can run it on demand any time with **Check my plan now**.
 
 ---
 
@@ -400,17 +401,17 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.2.0 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.3.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run Self-Tests** | "All built-in unit self-tests passed (v1.2.0)" |
-| 4 | APIs | Dashboard → **Verify Setup** | Green toast listing Gemini models |
+| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.3.0)" |
+| 4 | APIs | Dashboard → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
-| 6 | AI badge | Header | `AI: auto` |
-| 7 | Auto-sync badge | Header | `Auto-sync: 10 PM ON` |
+| 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
+| 7 | Nightly updates badge | Toolbar | `Nightly updates: On` |
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
-| 10 | Last run | Dashboard → **Last Coach Run** | A status and time (after the first run; "Never run" before that) |
-| 11 | Diagnostics | Dashboard → **Diagnostics** | `v1.2.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
+| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.3.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -420,14 +421,15 @@ Work through this once. If all boxes pass, you are done.
 You normally do **nothing** — just train and let Strava sync.
 
 - **See the plan:** open the `Training` calendar (phone or desktop), or your bookmarked web app.
-- **Change goals or schedule:** **Athlete Profile & AI** → edit → **Save Profile**.
+- **Change goals or schedule:** **Athlete Profile & AI** → edit → **Save my profile**.
 - **Add a race:** **Season & Races** → add → it locks a `[RACE]` day.
 - **Tell the coach you feel rough:** put `[TIRED]`, `[SORE]` or `[SICK]` in today's event title/description before 10 PM; the coach dials intensity back.
 - **Protect a session:** put `[LOCKED]` (or `[RACE]`) in the title so the coach never moves or deletes it.
 - **Hide personal items from the coach:** prefix them `[NOTE]` or `[IGNORE]`.
-- **Force a re-plan now:** **Run Coach Check Now**.
-- **Start over with the plan:** **Clear Unlocked Plan** (deletes only coach-made, unlocked workouts; personal events, `[RACE]` and `[LOCKED]` are kept) → **Generate 14-Day Plan**.
-- **Check the automation is alive:** **Last Coach Run** shows the last status and time, and warns you if nothing has run for **36 hours**.
+- **Force a re-plan now:** **Check my plan now**.
+- **Start over with the plan:** **Clear unlocked training plan** (deletes only coach-made, unlocked workouts; personal events, `[RACE]` and `[LOCKED]` are kept) → **Create a 14-day plan**.
+- **Check the automation is alive:** **Last coach update** shows the last status and time, and warns you if nothing has run for **36 hours**.
+- **Make it comfortable:** use the **Text** bar (five sizes) and **Dark mode / Light mode** in the toolbar. Both are remembered on this device.
 
 ---
 
@@ -465,14 +467,14 @@ You normally do **nothing** — just train and let Strava sync.
 | "Strava is not connected" / 401 | Refresh token missing or revoked | **API Connections → Clear Strava**, then reconnect (Step 8). |
 | "Strava did not grant activity access" | Activity permission not ticked | Re-authorise and accept it. |
 | Strava rejects the app / API page unavailable | Strava may require an active subscription for API apps | Check your Strava subscription; the coach cannot work without API access. |
-| No workouts found | Strava activities are private to your app? No — the app reads **your own** activities | Make sure the activities are in the last 7 days and have a start time; check **Verify Setup**. |
+| No workouts found | Strava activities are private to your app? No — the app reads **your own** activities | Make sure the activities are in the last 7 days and have a start time; check **Check my setup**. |
 | Free Hevy sets/RPE not detected | Hevy → Strava sync off | In the Hevy app: **Settings → Sync to Strava** on. Leave the Hevy key blank. |
 
 ### AI / Gemini
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| "GEMINI_API_KEY is missing" | Key not saved | **API Connections** → paste → **Save API Keys**. |
+| "GEMINI_API_KEY is missing" | Key not saved | **API Connections** → paste → **Save connection keys**. |
 | "Gemini rejected the API key" | Wrong/expired key | Create a new key in AI Studio and save it. |
 | "All AI models failed … 429" | Free-tier daily quota used up | Keep **Auto-fallback** ticked; wait for the quota reset (daily). |
 | "All AI models failed … 400" | Model rejects the request schema | The coach automatically tries the next model; if all fail, update to the latest version. |
@@ -483,24 +485,24 @@ You normally do **nothing** — just train and let Strava sync.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| No `Training` calendar | First plan not generated | Dashboard → **Generate 14-Day Plan**. |
+| No `Training` calendar | First plan not generated | Dashboard → **Create a 14-day plan**. |
 | Calendar created but no events | Every target day already had events | Clear personal events from those days, or change the plan start. |
 | Workouts appear on the wrong day / wrong hour | Time zone mismatch | Set **Project Settings → Time Zone** to your real zone (and update `appsscript.json` `timeZone` if you want the repo copy to match), then regenerate. |
-| Session disappeared | You or the coach cleared it | **Last Coach Run** shows what happened; regenerate the plan. |
+| Session disappeared | You or the coach cleared it | **Last coach update** shows what happened; regenerate the plan. |
 | Personal event got deleted | Should not happen from v1.0.0 onwards (only coach events are deletable) | Check the app version in the footer; if it is older than `v1.0.0`, update. |
 
 ### Automation & email
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| No last run / stale warning | Trigger off, or Google deleted a failing trigger | **Enable 10 PM Auto-Sync** again. |
+| No last run / stale warning | Trigger off, or Google deleted a failing trigger | **Turn on nightly updates** again. |
 | Runs at the wrong hour | Apps Script project time zone | Fix **Project Settings → Time Zone**, then re-enable the trigger. |
 | No digest emails | Option off, or no changes, or spam folder | Tick **Email me a short summary** in the profile; check spam. |
 | "This app is blocked" for Gmail | Workspace domain restriction | A personal Google account is the safest option. |
 
 ### Still stuck?
 
-1. Dashboard → **Diagnostics** → copy the line it shows.
+1. Dashboard → **Show diagnostics** → copy the line it shows.
 2. Open <https://script.google.com/home> → your project → **Executions** (left sidebar) → click the failed run → read the error.
 3. Open an issue with: version, the Diagnostics line, what you clicked, and the error text. **Never paste API keys or tokens** into an issue.
 
@@ -554,14 +556,14 @@ Short version:
 1. Download the new release's `src/` folder.
 2. Replace **all** app files (never a partial copy). Keep your Script Properties — they survive.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy** (keeps your URL).
-4. Open the app → **Run Self-Tests** → **Verify Setup** → **Diagnostics** (should show the new version).
+4. Open the app → **Run self-tests** → **Check my setup** → **Show diagnostics** (should show the new version).
 
 ---
 
 ## Uninstall / clean up
 
 1. **Stop the automation:** <https://script.google.com/home> → **Triggers** (clock icon) → delete the `runDailyCoach` trigger. (Or just delete the project — that removes its triggers.)
-2. **Remove coach events:** open the app → Dashboard → **Clear Unlocked Plan**. This deletes only coach-managed, unlocked future events.
+2. **Remove coach events:** open the app → Dashboard → **Clear unlocked training plan**. This deletes only coach-managed, unlocked future events.
 3. **Delete the calendar (optional):** in Google Calendar → `Training` → Settings → delete.
 4. **Remove the project:** in the Apps Script editor → **Project Settings** → scroll to the bottom → **Delete project** (moves it to trash).
 5. **Revoke access (recommended):** <https://myaccount.google.com/permissions> → remove the app. **Strava:** <https://www.strava.com/settings/apps> → revoke.
@@ -631,6 +633,7 @@ saved URL**.
 ## Privacy & security
 
 - **Your data stays yours.** The app runs in your Google account; the only outbound calls are to Strava, Hevy (optional) and Gemini.
+- **Page assets:** the interface loads its typeface from Google Fonts and its hero photograph from Pexels (both over HTTPS, no cookies sent by the app). Replace the `hero-photo` image or the font link in `src/Index.html` if you want zero third-party page requests.
 - **Keys** live in Script Properties. Anyone you give *edit* access to your Apps Script project can read them — don't share the project.
 - **Least privilege:** the app requests calendar, external-request, mail, trigger and email-address scopes only.
 - **Safety guardrails:** the coach only edits events it created (they carry a `coach_meta` tag). Personal events, `[RACE]` and `[LOCKED]` events are never deleted, and AI edits are re-validated in code (no back-to-back hard days, locked events untouched, dates limited to the plan window).
@@ -707,6 +710,7 @@ docs/                     # user guide, coaching review, update guide, audit
 ```bash
 node tests/run-tests.js        # 15 suites: unit, integration, security, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
+node tests/check-ui-theme.js   # light/dark contrast, 5-stage text bar, hero photo, a11y contract
 node tests/check-docs.js       # README/docs links, anchors and required sections
 node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell parser)
 node tests/secret-scan.js      # no secrets in the tree
@@ -714,7 +718,7 @@ node tests/secret-scan.js      # no secrets in the tree
 cd android && gradle assembleDebug   # build the APK (JDK 17 + Android SDK 34)
 ```
 
-CI (`.github/workflows/test.yml`) runs the five repository checks on Node 20 across several host
+CI (`.github/workflows/test.yml`) runs the six repository checks on Node 20 across several host
 time zones with pinned action SHAs; `.github/workflows/android.yml` builds the APK and uploads it
 as an artifact.
 
@@ -727,7 +731,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.2.0"
+clasp deploy --description "v1.3.0"
 ```
 
 Or run the installer non-interactively after the first sign-in:
@@ -746,6 +750,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | Document | What's in it |
 |---|---|
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
+| [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | Visual direction, accessibility research, typography/colour decisions and photo credit |
 | [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |

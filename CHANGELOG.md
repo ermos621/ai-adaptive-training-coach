@@ -3,6 +3,43 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-14
+Editorial sports redesign — luxury outdoor-inspired palette, serif display typography, a real
+trail-running hero photograph, and a five-stage text-size bar.
+
+### Added
+- **Hero photograph:** a trail runner in sunlit mountain forest (Grégory Costa / Pexels, free
+  licence) with a dark scrim so the title stays readable. The image is loaded from Pexels with
+  `referrerpolicy="no-referrer"`, has a descriptive `alt`, hides itself on load failure, and
+  falls back to the dark hero surface. Credit appears in the hero and footer.
+- **Five-stage text-size bar:** `Text` control with five `A` buttons (100% → 150% root size),
+  persisted in `localStorage` (with migration from the old `standard`/`large` values), exposed
+  to assistive technology as a labelled group of toggle buttons.
+- **Editorial typography:** Cormorant Garamond display serif for the title, section headings,
+  workout titles, dates and numeric values; Inter for body and controls, with system fallbacks.
+- **Warm professional palette:** dark forest/charcoal surfaces with muted gold-bronze accents in
+  dark mode; warm stone/ivory surfaces with bronze accents in light mode. Replaces all bright
+  cyan/blue "AI" colours.
+
+### Changed
+- The header becomes a photographic hero with the brand title and tagline; status badges and
+  display controls sit in a quiet toolbar beneath it.
+- Plan sessions are laid out as an itinerary: serif date column, intensity pill, serif workout
+  title and detail line.
+- Buttons are pill-shaped with a single dominant amber CTA; tabs are understated with a gold
+  active underline; confirmations/notifications use the same editorial surfaces.
+- Theme toggle now describes the action (“Dark mode” / “Light mode”) instead of being a pressed
+  toggle, while the five size buttons use `aria-pressed`.
+- Version bumped to 1.3.0 (this also corrects the previous release's app-version string). No
+  data migration is required; the Android launcher and installers are unaffected.
+
+### Verified
+- WCAG contrast checks for both themes: 15 text/control pairs each, all passing.
+- UI syntax, theme/photo/five-stage-size checks, docs links, installers, secret scan and 15 test
+  suites pass.
+- Screenshots reviewed at 1440px and 390px, light and dark, at the smallest and largest text
+  stages; no horizontal overflow.
+
 ## [1.2.1] - 2026-12-14
 UI/UX redesign for readability at any age (11–70), with light mode, dark mode, and larger text.
 

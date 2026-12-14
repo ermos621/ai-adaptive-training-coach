@@ -9,6 +9,7 @@
 ```bash
 node tests/run-tests.js        # 15 suites (unit, integration, security, timezone)
 node tests/check-ui-syntax.js  # inline web-app JS + accessibility contract
+node tests/check-ui-theme.js   # light/dark contrast, 5-stage text size, hero photo, a11y contract
 node tests/check-docs.js       # README/docs links, anchors, required sections
 node tests/check-installers.js # installer syntax/safety (bash -n + PowerShell parser)
 node tests/secret-scan.js      # fails on committed key-shaped strings
@@ -25,6 +26,14 @@ CI builds it on every change under `android/` (`.github/workflows/android.yml`).
 `minSdk 26` (2018+ phones) and the `INTERNET`-only permission set; the URL allow-list lives in
 `MainActivity.COACH_URL`. Do not switch to a `WebView` — Google blocks OAuth inside WebViews and
 the app would stop working.
+
+## Design and accessibility
+- Keep both light and dark themes in sync; every text pair must stay ≥ 4.5:1 and controls ≥ 3:1.
+  `tests/check-ui-theme.js` fails the build if a colour regresses.
+- Keep the five-stage text bar (100%–150%), 48px+ controls, 3px focus outlines, skip link and
+  reduced-motion rules. Use plain-language labels and one visually dominant action per section.
+- Hero photo and font are third-party assets; if you replace them, update the credit links and
+  `docs/DESIGN_NOTES.md`. Avoid bright cyan/blue “AI” palettes — use the forest/amber tokens.
 
 ## The installer scripts
 `install-appsscript.ps1`, `install-appsscript.cmd` and `install-appsscript.sh` are the supported

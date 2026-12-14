@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.2.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.3.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -28,17 +28,24 @@ Instead of sending your whole workout history to an AI every day, this app split
    - **Strava:** [strava.com/settings/api](https://www.strava.com/settings/api) → create an app with Authorization Callback Domain `localhost` *(Strava requires an active subscription for Standard Tier API apps)*.
    - **Hevy:** Free Hevy — enable **Hevy → Strava sync** in the Hevy app and leave `HEVY_API_KEY` blank. Hevy Pro (optional) — paste your Hevy developer key.
 6. **Connect & launch (inside the web UI):**
-   - **API Connections:** save keys → **Open Strava Authorize Page** → authorise → copy the entire `http://localhost/exchange_token?...` URL from the address bar (ignoring the "site can't be reached" screen) → paste → **Connect Strava**.
+   - **API Connections:** save keys → **Open Strava authorisation** → authorise → copy the entire `http://localhost/exchange_token?...` URL from the address bar (ignoring the "site can't be reached" screen) → paste → **Connect Strava**.
    - **Season & Races** *(optional)*: add goal races to enable Base → Specificity → Taper → Post-Race Recovery phases.
-   - **Dashboard:** **Verify Setup** → **Generate 14-Day Plan** → **Enable 10 PM Auto-Sync**.
-7. **Confirm it is live:** the dashboard shows `Auto-sync: 10 PM ON` and a **Last Coach Run** panel. After the first nightly run it shows the status and time (for example "On track (0 tokens)").
+   - **Dashboard:** **Check my setup** → **Create a 14-day plan** → **Turn on nightly updates**.
+7. **Confirm it is live:** the dashboard shows `Nightly updates: On` and a **Last coach update** panel. After the first nightly run it shows the status and time (for example "On track (0 tokens)").
 
 ## 3. Daily Power Tips
 - **Lock an event:** include `[RACE]` or `[LOCKED]` in the title/description.
 - **Ignore personal notes:** prefix non-training items on `"Training"` with `[NOTE]` or `[IGNORE]`.
 - **Report fatigue manually:** add `[TIRED]`, `[SORE]` or `[SICK]` to today's event before 10 PM. `[SICK]` also blocks hard sessions for the next 3 days.
-- **Health check:** press **Diagnostics** on the dashboard for version, time zone, trigger state, whether calendar metadata has been migrated, and the last run.
+- **Health check:** press **Show diagnostics** on the dashboard for version, time zone, trigger state, whether calendar metadata has been migrated, and the last run.
 - **Check your week:** the dashboard shows **This Week by Sport** (swim/ride/run/strength volume) plus ACWR, EWMA, monotony and strain.
+
+### Appearance and comfort
+- **Light or dark:** use the **Dark mode / Light mode** button in the toolbar. The first visit follows your phone or computer’s theme setting; after that your choice is remembered on that device.
+- **Reading size:** the **Text** bar has five stages (100% to 150%). Stage 2 is the default 18px body text; stage 5 gives 24px body text for comfortable reading. The choice is remembered per device.
+- **Sport photography:** the hero photo is a real trail runner (Grégory Costa / Pexels, free licence). It is decorative; the title and controls remain fully usable if the image cannot load.
+- **Reduced motion:** animations and transitions are disabled automatically if your system requests reduced motion.
+- **Design rationale and sources:** see [`DESIGN_NOTES.md`](DESIGN_NOTES.md).
 
 ### Training zones (used by the AI)
 Open **Athlete Profile & AI** after setting Max HR, Resting HR and (optionally) FTP. The app computes:
@@ -55,7 +62,7 @@ The exact bpm/watt ranges are shown in the profile tab and passed to the coach, 
 - **"Not authorised" page:** the deployment access was widened. Redeploy with **Execute as: Me** and **Who has access: Only myself**.
 - **HTTP 401 from Strava:** the app refreshes once automatically; if it persists, use **API Connections → Clear Strava** and reconnect.
 - **HTTP 429 from Gemini:** keep **Auto-fallback** checked in **Athlete Profile & AI** so the coach switches to a high-quota Flash-Lite model.
-- **No last run / stale warning:** open **Dashboard → Diagnostics**. If `trigger OFF`, click **Enable 10 PM Auto-Sync**. Apps Script triggers can be dropped by Google after repeated failures — reinstalling fixes it.
+- **No last run / stale warning:** open **Dashboard → Show diagnostics**. If `trigger OFF`, click **Turn on nightly updates**. Apps Script triggers can be dropped by Google after repeated failures — reinstalling fixes it.
 - **Reset the 28-day memory:** in **Project Settings → Script Properties**, delete `LOAD_HISTORY_28D`, `COACH_MEMORY`, `LAST_RUN_AT`, `LAST_RUN_STATUS` and `LAST_RUN_DETAIL`.
 - **Reset calendar metadata migration:** delete `META_TAG_MIGRATION` (the app re-runs the migration on the next load).
 
