@@ -524,6 +524,17 @@ const Coach = (() => {
       return null;
     },
     (ctx) => {
+      const c = ctx.readiness && ctx.readiness.checkin;
+      if (!c) return null;
+      const signals = [];
+      if (c.sick) signals.push('Illness flagged in daily check-in — rest, no HARD sessions until symptoms clear');
+      else if (c.injured) signals.push('Injury/pain flagged in daily check-in — no HARD sessions');
+      if (c.pain >= 6) signals.push(`Pain ${c.pain}/10 reported — protect the area and reduce load`);
+      if (c.soreness >= 4 || c.energy <= 2) signals.push(`Low readiness (soreness ${c.soreness}/5, energy ${c.energy}/5) — reduce load`);
+      if (c.travel) signals.push('Travel mode — keep sessions short and equipment-free');
+      return signals.length ? signals.join('; ') : null;
+    },
+    (ctx) => {
       const isRecovering = ctx.seasonCtx && /RECOVERY|TAPER/.test(ctx.seasonCtx.phase);
       const tracked = ctx.acwr.daysTracked !== undefined ? ctx.acwr.daysTracked : 28;
       if (tracked < 14 || ctx.acwr.chronicWeeklyAvg <= 50) return null;

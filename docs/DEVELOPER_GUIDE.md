@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 21 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 22 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings
@@ -103,4 +103,8 @@ reintroduce bright cyan/blue "AI" colours.
 - Secrets: Script Properties only (`GEMINI_API_KEY`, Strava keys, Hevy key). Never commit
   `.clasp.json` or `.clasprc.json`.
 - User data: `LOAD_HISTORY_28D`, `SPORT_VOLUME_7D`, `SEASON_RACES`, `COACH_MEMORY`,
+  `DAILY_CHECKINS`, `WORKOUT_FEEDBACK`,
   `LAST_RUN_*`, `SCHEMA_VERSION`; metadata lives in the `coach_meta` Calendar tag.
+- Readiness/feedback live in `Athlete` (`src/00_Core.gs`); endpoints `uiSaveCheckin` and
+  `uiSaveWorkoutFeedback` validate input, the gatekeeper reads check-in triggers, and the nightly
+  run sends the check-in + last 7 feedback entries to the AI.

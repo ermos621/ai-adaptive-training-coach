@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.6.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.7.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -77,6 +77,16 @@ Open **Athlete Profile & AI** after setting Max HR, Resting HR and (optionally) 
 
 The exact bpm/watt ranges are shown in the profile tab and passed to the coach, which is instructed to prescribe those ranges rather than inventing numbers. If your zones look wrong, fix Max/Resting HR or FTP — everything downstream depends on them.
 
+### Daily check-in and session feedback
+On the Dashboard, **Daily check-in** takes about 20 seconds and is optional:
+- Sleep, resting HR, energy, soreness, stress, pain (0–10), sick/injured/travelling flags and a note.
+- Saved once per date (last 30 days). The nightly gatekeeper uses it: sick/injured or high pain blocks HARD sessions; low energy/soreness and travel prompt a lighter or equipment-free adjustment; it is also sent to the AI.
+
+Under **Log session feedback**, record RPE 1–10, how it felt, pain 0–10, whether you missed a session and why. The last 7 entries go to the next adjustment. Useful for missed sessions the coach cannot infer from Strava.
+
+### Optional athlete details
+In **Athlete Profile & AI → Optional: body, equipment & availability**, all fields are optional: age, weight (kg), height (cm), sex context, main focus, equipment available, preferred rest days/long day, maximum session minutes and injury/limitation notes. They are sent to the planning model as context; it is told to respect equipment, availability and session limits and never diagnose or treat injuries. This is a planning aid, not medical advice.
+
 ## 4. Troubleshooting
 - **"This site can't be reached (localhost)" during Strava connect:** expected. Copy the full URL from the address bar and paste it into Step 2 of the UI.
 - **"Google hasn't verified this app" warning:** click **Advanced → Go to [project] (unsafe) → Allow**. The script runs privately inside your own Google account.
@@ -95,7 +105,8 @@ The exact bpm/watt ranges are shown in the profile tab and passed to the coach, 
 |---|---|
 | `GEMINI_API_KEY`, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REFRESH_TOKEN`, `HEVY_API_KEY` | Credentials (never committed to git) |
 | `TRAINING_CALENDAR_ID`, `CALENDAR_NAME` | Target calendar |
-| `USER_*`, `SCHEDULE_PREFS`, `LLM_MODEL`, `AUTO_MODEL_FALLBACK`, `INCLUDE_NUTRITION`, `NOTIFY_EMAIL_ON_EDIT` | Athlete profile & AI preferences |
+| `USER_*`, `SCHEDULE_PREFS`, `TRAINING_DAYS_PER_WEEK`, `ATHLETE_*`, `SPORT_FOCUS`, `EQUIPMENT`, `PREFERRED_REST_DAYS`, `PREFERRED_LONG_DAY`, `MAX_SESSION_MIN`, `INJURY_NOTES`, `LLM_MODEL`, `AUTO_MODEL_FALLBACK`, `INCLUDE_NUTRITION`, `NOTIFY_EMAIL_ON_EDIT` | Athlete profile & AI preferences |
+| `DAILY_CHECKINS`, `WORKOUT_FEEDBACK` | Readiness check-ins and session feedback (last 30) |
 | `SEASON_RACES`, `COACH_MEMORY`, `LOAD_HISTORY_28D` | Coach state |
 | `SPORT_VOLUME_7D` | Per-sport volume for the last 7 days (dashboard + prompt context) |
 | `LAST_RUN_AT`, `LAST_RUN_STATUS`, `LAST_RUN_DETAIL`, `LAST_RUN_TOKENS`, `LAST_RUN_DURATION_MS` | Run telemetry shown on the dashboard |

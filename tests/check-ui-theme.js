@@ -108,7 +108,12 @@ const required = [
   ['Strava data loader', /function loadStravaActivities\(/],
   ['Strava data summary', /function renderStravaActivities\(/],
   ['training days selector', /id="profTrainingDays"/],
-  ['training days saved', /trainingDays: document\.getElementById\('profTrainingDays'\)\.value/]
+  ['training days saved', /trainingDays: document\.getElementById\('profTrainingDays'\)\.value/],
+  ['daily check-in card', /Daily check-in/],
+  ['check-in saver', /function saveCheckin\(/],
+  ['feedback saver', /function saveFeedback\(/],
+  ['optional profile card', /id="profAge"/],
+  ['optional profile read', /function renderReadiness\(/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

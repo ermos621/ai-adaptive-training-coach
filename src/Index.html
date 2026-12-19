@@ -306,6 +306,15 @@
       accent-color: var(--primary);
     }
     .checkline label { margin: 0; font-weight: 400; cursor: pointer; }
+    .option-grid { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 12px; }
+    .option-grid label {
+      display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400;
+      min-height: 44px; cursor: pointer;
+    }
+    .option-grid input[type="checkbox"] {
+      width: 24px; height: 24px; min-height: 24px; margin: 0;
+      accent-color: var(--primary);
+    }
 
     details { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
     summary {
@@ -461,6 +470,94 @@
 
     <main id="main">
       <div id="tab-dash" class="panel active" role="tabpanel" aria-labelledby="tabbtn-dash">
+        <section class="card" aria-labelledby="checkinHeading">
+          <h2 id="checkinHeading">Daily check-in</h2>
+          <p class="section-intro">Optional, ~20 seconds. Helps the coach ease off when you are tired, sick, injured or travelling.</p>
+          <div class="row">
+            <div><label for="checkinSleep">Sleep (hours)</label><input type="number" id="checkinSleep" min="0" max="16" step="0.5" placeholder="e.g. 7.5"></div>
+            <div><label for="checkinRestHR">Resting HR (bpm, optional)</label><input type="number" id="checkinRestHR" min="30" max="150"></div>
+          </div>
+          <div class="row">
+            <div><label for="checkinEnergy">Energy</label>
+              <select id="checkinEnergy">
+                <option value="1">1 &mdash; exhausted</option>
+                <option value="2">2 &mdash; low</option>
+                <option value="3" selected>3 &mdash; okay</option>
+                <option value="4">4 &mdash; good</option>
+                <option value="5">5 &mdash; excellent</option>
+              </select>
+            </div>
+            <div><label for="checkinSoreness">Soreness</label>
+              <select id="checkinSoreness">
+                <option value="1">1 &mdash; none</option>
+                <option value="2" selected>2 &mdash; mild</option>
+                <option value="3">3 &mdash; moderate</option>
+                <option value="4">4 &mdash; high</option>
+                <option value="5">5 &mdash; severe</option>
+              </select>
+            </div>
+            <div><label for="checkinStress">Stress</label>
+              <select id="checkinStress">
+                <option value="1">1 &mdash; low</option>
+                <option value="2" selected>2</option>
+                <option value="3">3 &mdash; moderate</option>
+                <option value="4">4 &mdash; high</option>
+                <option value="5">5 &mdash; very high</option>
+              </select>
+            </div>
+            <div><label for="checkinPain">Pain (0&ndash;10)</label><input type="number" id="checkinPain" min="0" max="10" step="1" value="0"></div>
+          </div>
+          <div class="option-grid">
+            <label><input type="checkbox" id="checkinSick"> I&rsquo;m sick</label>
+            <label><input type="checkbox" id="checkinInjured"> I&rsquo;m injured or in pain</label>
+            <label><input type="checkbox" id="checkinTravel"> I&rsquo;m travelling</label>
+          </div>
+          <label for="checkinNote">Check-in note (optional)</label>
+          <input type="text" id="checkinNote" maxlength="500" placeholder="e.g. sore left calf, poor sleep, travel without gym">
+          <div class="btn-row">
+            <button class="btn btn-primary js-action" onclick="saveCheckin(this)">Save today&rsquo;s check-in</button>
+          </div>
+          <p class="muted small" id="checkinStatus" role="status">No check-in yet.</p>
+          <details>
+            <summary>Log session feedback</summary>
+            <div class="row">
+              <div><label for="feedbackDate">Date</label><input type="date" id="feedbackDate"></div>
+              <div><label for="feedbackRpe">RPE (1&ndash;10, optional)</label><input type="number" id="feedbackRpe" min="1" max="10" step="1"></div>
+            </div>
+            <div class="row">
+              <div><label for="feedbackFeel">How did it feel?</label>
+                <select id="feedbackFeel">
+                  <option value="">&mdash; optional &mdash;</option>
+                  <option value="great">Great</option>
+                  <option value="good">Good</option>
+                  <option value="ok">Okay</option>
+                  <option value="tired">Tired</option>
+                  <option value="sore">Sore</option>
+                  <option value="pain">Pain</option>
+                </select>
+              </div>
+              <div><label for="feedbackPain">Pain (0&ndash;10)</label><input type="number" id="feedbackPain" min="0" max="10" step="1" value="0"></div>
+            </div>
+            <div class="checkline"><input type="checkbox" id="feedbackMissed"><label for="feedbackMissed">I missed / skipped a session</label></div>
+            <label for="feedbackReason">If missed, why?</label>
+            <select id="feedbackReason">
+              <option value="">&mdash; optional &mdash;</option>
+              <option value="work">Work</option>
+              <option value="family">Family</option>
+              <option value="illness">Illness</option>
+              <option value="fatigue">Fatigue</option>
+              <option value="travel">Travel</option>
+              <option value="other">Other</option>
+            </select>
+            <label for="feedbackNote">Feedback note (optional)</label>
+            <input type="text" id="feedbackNote" maxlength="500">
+            <div class="btn-row">
+              <button class="btn btn-secondary js-action" onclick="saveFeedback(this)">Save feedback</button>
+            </div>
+            <p class="muted small" id="feedbackStatus" role="status"></p>
+          </details>
+        </section>
+
         <section class="card" aria-labelledby="upcomingHeading">
           <h2 id="upcomingHeading">Your next 7 days</h2>
           <p class="section-intro">Planned sessions on your <strong id="calNameSpan">Training</strong> calendar.</p>
@@ -604,6 +701,71 @@
           <div class="checkline"><input type="checkbox" id="profFallback"><label for="profFallback">Use another free model if the daily limit is reached</label></div>
           <div class="checkline"><input type="checkbox" id="profNutrition"><label for="profNutrition">Include food and calorie suggestions in my workouts</label></div>
           <div class="checkline"><input type="checkbox" id="profEmail"><label for="profEmail">Email me when my plan changes</label></div>
+          <div class="btn-row">
+            <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save my profile</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Optional: body, equipment &amp; availability</h2>
+          <p class="section-intro">All optional. These help your coach choose sensible sessions and avoid equipment or availability you do not have.</p>
+          <div class="row">
+            <div><label for="profAge">Age</label><input type="number" id="profAge" min="10" max="100" step="1"></div>
+            <div><label for="profWeight">Weight (kg)</label><input type="number" id="profWeight" min="20" max="300" step="0.1"></div>
+            <div><label for="profHeight">Height (cm)</label><input type="number" id="profHeight" min="80" max="250" step="1"></div>
+            <div><label for="profSex">Sex (optional context)</label>
+              <select id="profSex">
+                <option value="">Prefer not to say</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div><label for="profSportFocus">Main focus</label>
+              <select id="profSportFocus">
+                <option value="General fitness">General fitness</option>
+                <option value="Run">Run</option>
+                <option value="Ride">Ride</option>
+                <option value="Swim">Swim</option>
+                <option value="Triathlon">Triathlon</option>
+                <option value="Strength">Strength</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+            </div>
+            <div><label for="profMaxSession">Maximum session (minutes)</label><input type="number" id="profMaxSession" min="20" max="240" step="5" value="90"></div>
+            <div><label for="profLongDay">Preferred long-session day</label>
+              <select id="profLongDay">
+                <option value="Flexible">Flexible</option>
+                <option value="Saturday">Saturday</option>
+                <option value="Sunday">Sunday</option>
+              </select>
+            </div>
+          </div>
+          <label>Preferred rest days</label>
+          <div class="option-grid" id="restDaysGrid">
+            <label><input type="checkbox" value="Mon" id="restMon"> Mon</label>
+            <label><input type="checkbox" value="Tue" id="restTue"> Tue</label>
+            <label><input type="checkbox" value="Wed" id="restWed"> Wed</label>
+            <label><input type="checkbox" value="Thu" id="restThu"> Thu</label>
+            <label><input type="checkbox" value="Fri" id="restFri"> Fri</label>
+            <label><input type="checkbox" value="Sat" id="restSat"> Sat</label>
+            <label><input type="checkbox" value="Sun" id="restSun"> Sun</label>
+          </div>
+          <label>Equipment available</label>
+          <div class="option-grid" id="equipmentGrid">
+            <label><input type="checkbox" value="Gym" id="eqGym"> Gym</label>
+            <label><input type="checkbox" value="Treadmill" id="eqTreadmill"> Treadmill</label>
+            <label><input type="checkbox" value="Indoor trainer" id="eqIndoor"> Indoor trainer</label>
+            <label><input type="checkbox" value="Pool" id="eqPool"> Pool</label>
+            <label><input type="checkbox" value="Weights" id="eqWeights"> Weights</label>
+            <label><input type="checkbox" value="Trails" id="eqTrails"> Trails</label>
+            <label><input type="checkbox" value="None" id="eqNone"> None</label>
+          </div>
+          <label for="profInjuryNotes">Injuries or limitations (optional)</label>
+          <textarea id="profInjuryNotes" maxlength="500" placeholder="e.g. left calf tightness; avoid heavy lower-body work the day before long runs"></textarea>
+          <p class="field-hint">Not medical advice. This is a training planning aid; consult a qualified clinician for injuries or symptoms. Injury notes are treated as context, not instructions.</p>
           <div class="btn-row">
             <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save my profile</button>
           </div>
@@ -845,6 +1007,7 @@
       renderRaces(s.races || []);
       renderProfile(s);
       renderKeyPlaceholders(s);
+      renderReadiness(s);
       renderPlanNote();
 
       if (s.secretsSet.gemini && !MODELS_LOADED) {
@@ -965,6 +1128,22 @@
       document.getElementById('profMaxHR').value = p.maxHR;
       document.getElementById('profRestHR').value = p.restingHR;
       document.getElementById('profFTP').value = p.ftpWatts;
+      document.getElementById('profAge').value = p.age === '' || p.age == null ? '' : p.age;
+      document.getElementById('profWeight').value = p.weightKg === '' || p.weightKg == null ? '' : p.weightKg;
+      document.getElementById('profHeight').value = p.heightCm === '' || p.heightCm == null ? '' : p.heightCm;
+      document.getElementById('profSex').value = p.sex || '';
+      document.getElementById('profSportFocus').value = p.sportFocus || 'General fitness';
+      document.getElementById('profMaxSession').value = p.maxSessionMin || 90;
+      document.getElementById('profLongDay').value = p.preferredLongDay || 'Flexible';
+      document.getElementById('profInjuryNotes').value = p.injuryNotes || '';
+      const equipment = p.equipment || [];
+      const restDays = p.preferredRestDays || [];
+      document.querySelectorAll('#equipmentGrid input[type="checkbox"]').forEach(el => {
+        el.checked = equipment.indexOf(el.value) !== -1;
+      });
+      document.querySelectorAll('#restDaysGrid input[type="checkbox"]').forEach(el => {
+        el.checked = restDays.indexOf(el.value) !== -1;
+      });
 
       const modelVal = p.llmModel || 'auto';
       renderModelOptions(MODELS, modelVal);
@@ -972,6 +1151,71 @@
       document.getElementById('profFallback').checked = !!p.autoModelFallback;
       document.getElementById('profNutrition').checked = !!p.includeNutrition;
       document.getElementById('profEmail').checked = !!p.notifyEmail;
+    }
+
+    function renderReadiness(s) {
+      const r = s.readiness || {};
+      const c = r.checkin || null;
+      const today = s.todayStr;
+      document.getElementById('checkinSleep').value = c && c.sleepHours !== '' && c.sleepHours != null ? c.sleepHours : '';
+      document.getElementById('checkinRestHR').value = c && c.restingHR !== '' && c.restingHR != null ? c.restingHR : '';
+      document.getElementById('checkinEnergy').value = String(c && c.energy ? c.energy : 3);
+      document.getElementById('checkinSoreness').value = String(c && c.soreness ? c.soreness : 2);
+      document.getElementById('checkinStress').value = String(c && c.stress ? c.stress : 2);
+      document.getElementById('checkinPain').value = c && c.pain != null ? c.pain : 0;
+      document.getElementById('checkinSick').checked = !!(c && c.sick);
+      document.getElementById('checkinInjured').checked = !!(c && c.injured);
+      document.getElementById('checkinTravel').checked = !!(c && c.travel);
+      document.getElementById('checkinNote').value = c && c.note ? c.note : '';
+      const status = document.getElementById('checkinStatus');
+      if (status) {
+        status.textContent = !c ? 'No check-in yet.'
+          : (c.date === today ? 'Saved for today at ' + new Date(c.at).toLocaleTimeString() + '.'
+            : 'Latest check-in: ' + c.date + '. Save one for today.');
+      }
+      document.getElementById('feedbackDate').value = today;
+      const fb = (r.recentFeedback || []).slice(-1)[0];
+      const fStatus = document.getElementById('feedbackStatus');
+      if (fStatus) {
+        fStatus.textContent = fb
+          ? 'Last feedback: ' + fb.date + (fb.rpe ? ' · RPE ' + fb.rpe : '') + (fb.missed ? ' · missed' : '') + (fb.feel ? ' · ' + fb.feel : '')
+          : 'No feedback logged yet.';
+      }
+    }
+
+    function saveCheckin(btn) {
+      const payload = {
+        sleepHours: document.getElementById('checkinSleep').value,
+        restingHR: document.getElementById('checkinRestHR').value,
+        energy: document.getElementById('checkinEnergy').value,
+        soreness: document.getElementById('checkinSoreness').value,
+        stress: document.getElementById('checkinStress').value,
+        pain: document.getElementById('checkinPain').value,
+        sick: document.getElementById('checkinSick').checked,
+        injured: document.getElementById('checkinInjured').checked,
+        travel: document.getElementById('checkinTravel').checked,
+        note: document.getElementById('checkinNote').value
+      };
+      callServer('uiSaveCheckin', [payload], btn, () => {
+        showToast('Today’s check-in saved. Your next plan update will use it.');
+        loadState();
+      });
+    }
+
+    function saveFeedback(btn) {
+      const payload = {
+        date: document.getElementById('feedbackDate').value,
+        rpe: document.getElementById('feedbackRpe').value,
+        feel: document.getElementById('feedbackFeel').value,
+        pain: document.getElementById('feedbackPain').value,
+        missed: document.getElementById('feedbackMissed').checked,
+        reason: document.getElementById('feedbackReason').value,
+        note: document.getElementById('feedbackNote').value
+      };
+      callServer('uiSaveWorkoutFeedback', [payload], btn, () => {
+        showToast('Feedback saved. Your next plan update will consider it.');
+        loadState();
+      });
     }
 
     function renderModelOptions(models, selected) {
@@ -1188,6 +1432,16 @@
         goals: document.getElementById('profGoals').value,
         schedulePrefs: document.getElementById('profSchedule').value,
         trainingDays: document.getElementById('profTrainingDays').value,
+        age: document.getElementById('profAge').value,
+        weightKg: document.getElementById('profWeight').value,
+        heightCm: document.getElementById('profHeight').value,
+        sex: document.getElementById('profSex').value,
+        sportFocus: document.getElementById('profSportFocus').value,
+        maxSessionMin: document.getElementById('profMaxSession').value,
+        preferredLongDay: document.getElementById('profLongDay').value,
+        preferredRestDays: Array.prototype.map.call(document.querySelectorAll('#restDaysGrid input:checked'), el => el.value),
+        equipment: Array.prototype.map.call(document.querySelectorAll('#equipmentGrid input:checked'), el => el.value),
+        injuryNotes: document.getElementById('profInjuryNotes').value,
         maxHR: document.getElementById('profMaxHR').value,
         restingHR: document.getElementById('profRestHR').value,
         ftpWatts: document.getElementById('profFTP').value,

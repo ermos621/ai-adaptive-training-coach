@@ -150,6 +150,7 @@ function setupInitialPlan() {
     athleteGoals: cfg.goals,
     athleteMetrics: athleteMetrics,
     schedulePrefs: cfg.schedulePrefs,
+    athleteProfile: athleteProfile_(cfg),
     trainingDaysPerWeek: cfg.trainingDays,
     restDaysPerWeek: 7 - cfg.trainingDays,
     includeNutrition: cfg.includeNutrition,

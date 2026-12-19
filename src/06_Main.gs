@@ -121,6 +121,8 @@ function runDailyCoach() {
     try { props.setProperty('SPORT_VOLUME_7D', JSON.stringify(sportVolume)); } catch (_) {}
 
     const readiness = Providers.fetchReadinessSignals(evalDateStr, ctx);
+    const checkin = Athlete.getCheckin(props, todayStr) || Athlete.getCheckin(props, evalDateStr) || Athlete.latestCheckin(props);
+    if (checkin) readiness.checkin = checkin;
     const hasReadiness = Object.keys(readiness).length > 0;
     const evalLoad = actuals.reduce((sum, a) => sum + a.load, 0);
     const acwr = Coach.updateAndComputeACWR(props, evalDateStr, evalLoad);
@@ -135,6 +137,7 @@ function runDailyCoach() {
       const gen = AIRouter.generatePlan({
         startDate: horizonStartStr, daysCount: Config.DEFAULTS.LOOKAHEAD_DAYS,
         athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
+        athleteProfile: athleteProfile_(cfg),
         trainingDaysPerWeek: cfg.trainingDays, restDaysPerWeek: 7 - cfg.trainingDays,
         athleteMetrics: athleteMetrics, includeNutrition: cfg.includeNutrition,
         seasonContext: seasonCtx, loadMetrics: acwr,
@@ -165,6 +168,7 @@ function runDailyCoach() {
       triggerReasons: triggers,
       athleteGoals: cfg.goals,
       schedulePrefs: cfg.schedulePrefs,
+      athleteProfile: athleteProfile_(cfg),
       trainingDaysPerWeek: cfg.trainingDays,
       restDaysPerWeek: 7 - cfg.trainingDays,
       athleteMetrics: athleteMetrics,
@@ -176,12 +180,14 @@ function runDailyCoach() {
       evaluatedActual: actuals,
       next7Days: upcoming.map(Coach.simplifyForLLM)
     };
+    const recentFeedback = Athlete.recentFeedback(props, 7);
+    if (recentFeedback.length) aiPayload.athleteFeedback = recentFeedback;
     if (hasReadiness) aiPayload.readiness = readiness;
 
     const aiResult = AIRouter.adjustPlan(aiPayload, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
     // Illness: no HARD work for the next few days, regardless of what the model proposes.
-    const illnessFlagged = triggers.some(t => /\[SICK\]/i.test(t));
+    const illnessFlagged = triggers.some(t => /\[SICK\]|Illness flagged/i.test(t));
     const blockHardUntil = illnessFlagged ? DateUtil.shift(evalDateStr, Config.DEFAULTS.ILLNESS_BLOCK_DAYS) : null;
 
     const safePatches = Coach.validatePatches(aiResult.patches, upcoming, horizonStartStr, horizonLastDayStr, {

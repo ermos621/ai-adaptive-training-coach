@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-19
+Phase 1 of the athlete-feedback build: readiness, safety context and optional profile selections.
+
+### Added
+- **Daily check-in** card on Dashboard: sleep, resting HR, energy, soreness, stress, pain,
+  sick/injured/travelling flags and a note. Saved once per date in `DAILY_CHECKINS` (last 30
+  days) by `uiSaveCheckin`. The nightly gatekeeper raises safety triggers (sick/injured no HARD,
+  pain ≥6, low energy/soreness, travel) and the AI adjustment receives the check-in.
+- **Session feedback** under the check-in card: date, optional RPE 1–10, feel, pain 0–10,
+  missed/skipped flag, missed reason and note. Saved by `uiSaveWorkoutFeedback` in
+  `WORKOUT_FEEDBACK` (last 30); the last 7 entries go to the next AI adjustment.
+- **Optional profile selections** (all optional): age, weight kg, height cm, sex context,
+  main focus (General fitness/Run/Ride/Swim/Triathlon/Strength/Hybrid), equipment available,
+  preferred rest days, preferred long-session day, maximum session minutes and injury/limitation
+  notes. Stored in Script Properties, included in `getDashboardState().profile`, sent to the
+  planning model as `athleteProfile`; prompt rules tell the model to respect equipment, rest
+  days, max session length and never diagnose/treat injuries.
+- In-app safety wording: planning aid, not medical advice.
+
+### Changed
+- `Config.get()` adds optional athlete fields with validation; `uiSaveProfile` validates and
+  persists them (blank weight/age/height stay blank; invalid values fail clearly).
+- `evaluateGatekeeper` accepts check-in signals; illness/injury check-ins block HARD work,
+  travel adds an equipment-free prompt, low readiness triggers adjustment.
+- `getDashboardState()` now returns `readiness.checkin` and `readiness.recentFeedback` (JSON-safe).
+- Version 1.7.0; 22 test suites (new optional-profile/check-in/feedback/gatekeeper test).
+
+### Not in this phase (planned)
+- Plan editing/moving/locking, trends charts, race execution, reminders/export, Strava-bridge
+  optional source selections + file import, and Android baked-URL build.
+
 ## [1.6.0] - 2026-12-19
 Configurable training frequency (1–7 days/week) drives plan frequency and effort.
 

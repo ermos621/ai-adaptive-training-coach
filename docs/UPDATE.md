@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.6.0**);
+automatic update. These steps move an existing install to the current release (**v1.7.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.6.0`
+   - version shows `v1.7.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,19 +65,19 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.6.0 specifically
+## Upgrading to v1.7.0 specifically
 
 - **No data migration.** Re-run the installer or copy `src/` as usual.
-- **New setting:** **Athlete Profile & AI → Training days per week (1–7)**. Default 4 → 3 rest
-  days. Plans use that many active days; effort/volume and rest days adapt to the goal and
-  frequency. 6–7 day settings still enforce at least two non-running recovery days, max 3
-  consecutive running days and max 5 running days per 7.
-- **Regenerate existing plans:** old calendar workouts keep their old density. Use **Clear unlocked
-  training plan** then **Create a 14-day plan** to apply the new frequency and 80/20/rest rules.
-- **Also in this release:** Check Strava data card (last 7 days with stats); tier-aware Auto model
-  selection (paid premium first, free Flash; tier inferred from available models); 80/20 now
-  enforced for 3+ session plans; security fixes from v1.4.1 remain.
-- **APK:** no new APK is needed; it opens your saved `/exec` URL.
+- **New: Daily check-in** (Dashboard): sleep, energy, soreness, stress, pain, resting HR,
+  sick/injured/travelling flags, note. Saved for today; the next nightly/AI adjustment uses it.
+  Sick/injured check-ins and high pain block HARD sessions.
+- **New: Session feedback** (under check-in): RPE, feel, pain, missed/skipped + reason, note.
+  Last 7 entries go to the next AI adjustment; nothing is auto-penalised.
+- **New optional profile fields:** age, weight, height, sex context, main focus, equipment,
+  preferred rest days/long day, max session minutes, injury notes. Blank is fine.
+- **Reminder:** the in-app wording is explicit: planning aid, not medical advice.
+- **APK:** unchanged; still opens your saved `/exec` URL. The no-link baked-URL build is a later
+  phase.
 
 ---
 
@@ -85,10 +85,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.6.0
+git checkout v1.7.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.6.0"
-clasp deploy --description "v1.6.0"
+clasp version "v1.7.0"
+clasp deploy --description "v1.7.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -97,7 +97,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.6.0`.
+- Dashboard footer shows `v1.7.0`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

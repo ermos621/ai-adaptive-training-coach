@@ -53,6 +53,20 @@ function intInRange_(raw, fallback, limits, label) {
   return n;
 }
 
+/** Optional integer: blank/null stays blank; non-blank must be in range. */
+function optionalInt_(raw, limits, label) {
+  if (raw === '' || raw === null || raw === undefined) return '';
+  return intInRange_(raw, '', limits, label);
+}
+
+function optionalNumber_(raw, limits, label) {
+  if (raw === '' || raw === null || raw === undefined) return '';
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n)) throw new Error(label + ' must be a number.');
+  if (n < limits[0] || n > limits[1]) throw new Error(`${label} must be between ${limits[0]} and ${limits[1]}.`);
+  return +n.toFixed(1);
+}
+
 function cleanText_(value, maxLen, label) {
   const s = String(value === undefined || value === null ? '' : value).trim();
   if (s.length > maxLen) throw new Error(`${label} must be at most ${maxLen} characters.`);
@@ -142,6 +156,10 @@ function getDashboardState() {
     profile: {
       calendarName: cfg.calendarName, goals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
       trainingDays: cfg.trainingDays,
+      age: cfg.age, weightKg: cfg.weightKg, heightCm: cfg.heightCm, sex: cfg.sex,
+      sportFocus: cfg.sportFocus, equipment: cfg.equipment,
+      preferredRestDays: cfg.preferredRestDays, preferredLongDay: cfg.preferredLongDay,
+      maxSessionMin: cfg.maxSessionMin, injuryNotes: cfg.injuryNotes,
       maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
       llmModel: cfg.llmModel, autoModelFallback: cfg.autoModelFallback,
       includeNutrition: cfg.includeNutrition, notifyEmail: cfg.notifyEmail
@@ -151,6 +169,15 @@ function getDashboardState() {
       restingHR: Config.DEFAULTS.PROFILE_LIMITS.restingHR,
       ftpWatts: Config.DEFAULTS.PROFILE_LIMITS.ftpWatts,
       trainingDays: [1, 7],
+      age: Config.DEFAULTS.PROFILE_LIMITS.age,
+      weightKg: Config.DEFAULTS.PROFILE_LIMITS.weightKg,
+      heightCm: Config.DEFAULTS.PROFILE_LIMITS.heightCm,
+      maxSessionMin: Config.DEFAULTS.PROFILE_LIMITS.maxSessionMin,
+      sportFocus: Config.DEFAULTS.SPORT_FOCUS,
+      equipmentOptions: Config.DEFAULTS.EQUIPMENT_OPTIONS,
+      weekdays: Config.DEFAULTS.WEEKDAYS,
+      longDays: Config.DEFAULTS.LONG_DAYS,
+      sexOptions: Config.DEFAULTS.SEX_OPTIONS,
       raceTypes: Config.DEFAULTS.RACE_TYPES,
       racePriorities: Config.DEFAULTS.RACE_PRIORITIES
     },
@@ -173,6 +200,10 @@ function getDashboardState() {
       daysTracked: metrics.daysTracked
     },
     coachMemory: props.getProperty('COACH_MEMORY') || 'No coach memory saved yet.',
+    readiness: {
+      checkin: Athlete.getCheckin(props, todayStr) || Athlete.latestCheckin(props),
+      recentFeedback: Athlete.recentFeedback(props, 7)
+    },
     upcoming7Days: upcoming
   };
 }
@@ -244,6 +275,18 @@ function uiSaveProfile(p) {
   const goals = cleanText_(payload.goals, 500, 'Goals');
   const schedulePrefs = cleanText_(payload.schedulePrefs, 500, 'Schedule preferences');
   const trainingDays = intInRange_(payload.trainingDays, Config.get().trainingDays, [1, 7], 'Training days per week');
+  const age = optionalInt_(payload.age, Config.DEFAULTS.PROFILE_LIMITS.age, 'Age');
+  const weightKg = optionalNumber_(payload.weightKg, Config.DEFAULTS.PROFILE_LIMITS.weightKg, 'Weight');
+  const heightCm = optionalInt_(payload.heightCm, Config.DEFAULTS.PROFILE_LIMITS.heightCm, 'Height');
+  const sex = Config.DEFAULTS.SEX_OPTIONS.indexOf(payload.sex || '') !== -1 ? (payload.sex || '') : '';
+  const sportFocus = Config.DEFAULTS.SPORT_FOCUS.indexOf(payload.sportFocus || '') !== -1 ? payload.sportFocus : 'General fitness';
+  const equipment = (Array.isArray(payload.equipment) ? payload.equipment : [])
+    .filter((x, i, a) => Config.DEFAULTS.EQUIPMENT_OPTIONS.indexOf(x) !== -1 && a.indexOf(x) === i);
+  const preferredRestDays = (Array.isArray(payload.preferredRestDays) ? payload.preferredRestDays : [])
+    .filter((x, i, a) => Config.DEFAULTS.WEEKDAYS.indexOf(x) !== -1 && a.indexOf(x) === i);
+  const preferredLongDay = Config.DEFAULTS.LONG_DAYS.indexOf(payload.preferredLongDay || '') !== -1 ? payload.preferredLongDay : 'Flexible';
+  const maxSessionMin = intInRange_(payload.maxSessionMin, Config.get().maxSessionMin, Config.DEFAULTS.PROFILE_LIMITS.maxSessionMin, 'Maximum session length');
+  const injuryNotes = cleanText_(payload.injuryNotes, 500, 'Injury notes');
   const llmModel = cleanText_(payload.llmModel || 'auto', 80, 'AI model') || 'auto';
   if (llmModel !== 'auto' && !AIRouter.isValidModelId(llmModel)) {
     throw new Error('AI model id is invalid. Press "Load available models" and choose a model from the list.');
@@ -255,6 +298,16 @@ function uiSaveProfile(p) {
   props.setProperty('USER_GOALS', goals);
   props.setProperty('SCHEDULE_PREFS', schedulePrefs);
   props.setProperty('TRAINING_DAYS_PER_WEEK', String(trainingDays));
+  props.setProperty('ATHLETE_AGE', age === '' ? '' : String(age));
+  props.setProperty('ATHLETE_WEIGHT_KG', weightKg === '' ? '' : String(weightKg));
+  props.setProperty('ATHLETE_HEIGHT_CM', heightCm === '' ? '' : String(heightCm));
+  props.setProperty('ATHLETE_SEX', sex);
+  props.setProperty('SPORT_FOCUS', sportFocus);
+  props.setProperty('EQUIPMENT', JSON.stringify(equipment));
+  props.setProperty('PREFERRED_REST_DAYS', JSON.stringify(preferredRestDays));
+  props.setProperty('PREFERRED_LONG_DAY', preferredLongDay);
+  props.setProperty('MAX_SESSION_MIN', String(maxSessionMin));
+  props.setProperty('INJURY_NOTES', injuryNotes);
   props.setProperty('USER_MAX_HR', String(maxHR));
   props.setProperty('USER_RESTING_HR', String(restingHR));
   props.setProperty('USER_FTP_WATTS', String(ftpWatts));
@@ -372,6 +425,73 @@ function uiEnhanceProfileText(field, text) {
   if (!apiKey) throw new Error('Add your Gemini API key in API Connections first, then try Improve with AI.');
   const cfg = Config.get();
   return AIRouter.enhanceProfileText(field, clean, apiKey, cfg, { deadline: Date.now() + 90000 });
+}
+
+/**
+ * Saves today's readiness check-in (one entry per date, last 30 days).
+ * Feeds the gatekeeper and the AI adjustment prompt; flags protect HARD sessions.
+ * @param {Object} checkin
+ * @returns {Object} saved check-in (JSON-safe)
+ */
+function uiSaveCheckin(checkin) {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  const p = checkin || {};
+  const today = DateUtil.format(new Date(), Session.getScriptTimeZone());
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : today;
+  if (date > today) throw new Error('Check-in date cannot be in the future.');
+
+  let sleepHours = '';
+  if (p.sleepHours !== '' && p.sleepHours !== null && p.sleepHours !== undefined) {
+    const h = parseFloat(p.sleepHours);
+    if (!Number.isFinite(h) || h < 0 || h > 16) throw new Error('Sleep hours must be between 0 and 16.');
+    sleepHours = +h.toFixed(1);
+  }
+  const entry = {
+    date: date,
+    at: new Date().toISOString(),
+    sleepHours: sleepHours,
+    energy: intInRange_(p.energy, 3, [1, 5], 'Energy'),
+    soreness: intInRange_(p.soreness, 2, [1, 5], 'Soreness'),
+    stress: intInRange_(p.stress, 2, [1, 5], 'Stress'),
+    pain: intInRange_(p.pain, 0, [0, 10], 'Pain'),
+    restingHR: optionalInt_(p.restingHR, [30, 150], 'Resting HR'),
+    sick: !!p.sick,
+    injured: !!p.injured,
+    travel: !!p.travel,
+    note: cleanText_(p.note, 500, 'Check-in note')
+  };
+  Athlete.saveCheckin(props, entry);
+  return entry;
+}
+
+/**
+ * Saves a post-session or missed-session feedback entry (last 30).
+ * RPE/feel/pain and missed reasons are shared with the AI on the next adjustment.
+ * @param {Object} feedback
+ * @returns {Object} saved feedback (JSON-safe)
+ */
+function uiSaveWorkoutFeedback(feedback) {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  const f = feedback || {};
+  const today = DateUtil.format(new Date(), Session.getScriptTimeZone());
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(f.date || '')) ? String(f.date) : today;
+  if (date > today) throw new Error('Feedback date cannot be in the future.');
+  const feels = ['', 'great', 'good', 'ok', 'tired', 'sore', 'pain'];
+  const reasons = ['', 'work', 'family', 'illness', 'fatigue', 'travel', 'other'];
+  const entry = {
+    date: date,
+    at: new Date().toISOString(),
+    rpe: optionalInt_(f.rpe, [1, 10], 'RPE'),
+    feel: feels.indexOf(f.feel || '') !== -1 ? (f.feel || '') : '',
+    pain: intInRange_(f.pain, 0, [0, 10], 'Pain'),
+    missed: !!f.missed,
+    reason: reasons.indexOf(f.reason || '') !== -1 ? (f.reason || '') : '',
+    note: cleanText_(f.note, 500, 'Feedback note')
+  };
+  Athlete.saveFeedback(props, entry);
+  return entry;
 }
 
 function uiGetStravaOAuthLink() {

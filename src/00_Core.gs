@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -42,8 +42,17 @@ const Config = (() => {
     PROFILE_LIMITS: {
       maxHR: [120, 230],
       restingHR: [30, 100],
-      ftpWatts: [0, 600]
+      ftpWatts: [0, 600],
+      age: [10, 100],
+      weightKg: [20, 300],
+      heightCm: [80, 250],
+      maxSessionMin: [20, 240]
     },
+    SPORT_FOCUS: ['General fitness', 'Run', 'Ride', 'Swim', 'Triathlon', 'Strength', 'Hybrid'],
+    EQUIPMENT_OPTIONS: ['Gym', 'Treadmill', 'Indoor trainer', 'Pool', 'Weights', 'Trails', 'None'],
+    WEEKDAYS: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    LONG_DAYS: ['Flexible', 'Saturday', 'Sunday'],
+    SEX_OPTIONS: ['', 'female', 'male', 'other'],
     RACE_TYPES: ['HalfMarathon', 'Marathon', 'Ultra', '10K', '5K', 'Triathlon', 'Cycling', 'Strength'],
     RACE_PRIORITIES: ['A', 'B']
   };
@@ -53,6 +62,31 @@ const Config = (() => {
     if (raw === null || raw === undefined || raw === '') return fallback;
     const n = parseInt(raw, 10);
     return Number.isFinite(n) ? n : fallback;
+  }
+
+  /** Optional numeric profile fields: blank stays blank (not a forced default). */
+  function optionalIntProp(props, key) {
+    const raw = props.getProperty(key);
+    if (raw === null || raw === undefined || raw === '') return '';
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : '';
+  }
+
+  function optionalNumberProp(props, key) {
+    const raw = props.getProperty(key);
+    if (raw === null || raw === undefined || raw === '') return '';
+    const n = parseFloat(raw);
+    return Number.isFinite(n) ? n : '';
+  }
+
+  function jsonListProp(props, key, allowed) {
+    try {
+      const parsed = JSON.parse(props.getProperty(key) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(x => allowed.indexOf(x) !== -1);
+    } catch (_) {
+      return [];
+    }
   }
 
   function get() {
@@ -66,6 +100,16 @@ const Config = (() => {
         const raw = parseInt(props.getProperty('TRAINING_DAYS_PER_WEEK'), 10);
         return Number.isFinite(raw) && raw >= 1 && raw <= 7 ? raw : 4;
       })(),
+      age: optionalIntProp(props, 'ATHLETE_AGE'),
+      weightKg: optionalNumberProp(props, 'ATHLETE_WEIGHT_KG'),
+      heightCm: optionalIntProp(props, 'ATHLETE_HEIGHT_CM'),
+      sex: (DEFAULTS.SEX_OPTIONS.indexOf(props.getProperty('ATHLETE_SEX') || '') !== -1) ? (props.getProperty('ATHLETE_SEX') || '') : '',
+      sportFocus: (DEFAULTS.SPORT_FOCUS.indexOf(props.getProperty('SPORT_FOCUS') || '') !== -1) ? props.getProperty('SPORT_FOCUS') : 'General fitness',
+      equipment: jsonListProp(props, 'EQUIPMENT', DEFAULTS.EQUIPMENT_OPTIONS),
+      preferredRestDays: jsonListProp(props, 'PREFERRED_REST_DAYS', DEFAULTS.WEEKDAYS),
+      preferredLongDay: (DEFAULTS.LONG_DAYS.indexOf(props.getProperty('PREFERRED_LONG_DAY') || '') !== -1) ? props.getProperty('PREFERRED_LONG_DAY') : 'Flexible',
+      maxSessionMin: Math.min(240, Math.max(20, intProp(props, 'MAX_SESSION_MIN', 90))),
+      injuryNotes: String(props.getProperty('INJURY_NOTES') || '').slice(0, 500),
       maxHR: intProp(props, 'USER_MAX_HR', 185),
       restingHR: intProp(props, 'USER_RESTING_HR', 55),
       ftpWatts: intProp(props, 'USER_FTP_WATTS', 0),
@@ -78,6 +122,16 @@ const Config = (() => {
 
   return { DEFAULTS, get };
 })();
+
+/** Profile fields that are safe and useful to send to the planning model. */
+function athleteProfile_(cfg) {
+  return {
+    age: cfg.age, weightKg: cfg.weightKg, heightCm: cfg.heightCm, sex: cfg.sex,
+    sportFocus: cfg.sportFocus, equipment: cfg.equipment,
+    preferredRestDays: cfg.preferredRestDays, preferredLongDay: cfg.preferredLongDay,
+    maxSessionMin: cfg.maxSessionMin, injuryNotes: cfg.injuryNotes
+  };
+}
 
 const DateUtil = (() => {
   function format(date, tz) {
@@ -208,6 +262,80 @@ const Auth = (() => {
     return { effective, active, isOwner: isOwner() };
   }
   return { isOwner, assertOwner, describe };
+})();
+
+/**
+ * Lightweight athlete logs kept in Script Properties (single-owner app, no database).
+ * - DAILY_CHECKINS: one readiness check-in per date, last 30 days.
+ * - WORKOUT_FEEDBACK: post-session RPE/feel/pain/missed-reason log, last 30 entries.
+ * Everything returned is JSON-safe (plain objects/strings/numbers only).
+ */
+const Athlete = (() => {
+  const CHECKIN_KEY = 'DAILY_CHECKINS';
+  const FEEDBACK_KEY = 'WORKOUT_FEEDBACK';
+  const MAX_ENTRIES = 30;
+
+  function read_(props, key) {
+    try {
+      const parsed = JSON.parse(props.getProperty(key) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function write_(props, key, list) {
+    try { props.setProperty(key, JSON.stringify(list.slice(-MAX_ENTRIES))); } catch (_) {}
+  }
+
+  function getCheckin(props, dateStr) {
+    const list = read_(props, CHECKIN_KEY);
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i] && list[i].date === dateStr) return list[i];
+    }
+    return null;
+  }
+
+  function latestCheckin(props) {
+    const list = read_(props, CHECKIN_KEY).filter(x => x && x.date);
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function saveCheckin(props, entry) {
+    const list = read_(props, CHECKIN_KEY).filter(x => x && x.date !== entry.date);
+    list.push(entry);
+    list.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    write_(props, CHECKIN_KEY, list);
+    return entry;
+  }
+
+  function recentCheckins(props, limit) {
+    return read_(props, CHECKIN_KEY).slice(-(limit || 7));
+  }
+
+  function readFeedback(props) {
+    return read_(props, FEEDBACK_KEY).filter(x => x && x.date);
+  }
+
+  function saveFeedback(props, entry) {
+    const list = read_(props, FEEDBACK_KEY);
+    list.push(entry);
+    list.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    write_(props, FEEDBACK_KEY, list);
+    return entry;
+  }
+
+  function recentFeedback(props, limit) {
+    return readFeedback(props).slice(-(limit || 7));
+  }
+
+  /** Signals passed to the gatekeeper/AI; {} when no check-in exists. */
+  function readinessSignals(props, dateStr) {
+    const checkin = getCheckin(props, dateStr) || latestCheckin(props);
+    return checkin ? { checkin: checkin } : {};
+  }
+
+  return { getCheckin, latestCheckin, saveCheckin, recentCheckins, readFeedback, saveFeedback, recentFeedback, readinessSignals };
 })();
 
 const Migrations = (() => {

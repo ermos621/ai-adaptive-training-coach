@@ -85,9 +85,11 @@ meets that definition. Section 5 lists what it still cannot do, honestly.
 
 ## 5. Honest limitations (documented by design)
 
-1. **No wearable readiness ingest.** HRV, resting HR trend and sleep are not read (Strava does not
-   expose them). The engine uses subjective tags (`[TIRED]`/`[SORE]`/`[SICK]`), HR drift and load
-   history. `Providers.fetchReadinessSignals()` remains an extension point.
+1. **No wearable readiness ingest.** HRV, resting HR trend and sleep are not read automatically
+   (Strava does not expose them). As of v1.7.0, athletes can record a daily manual check-in
+   (sleep, energy, soreness, stress, pain, resting HR, sick/injured/travel flags) and post-session
+   feedback; the engine still uses tags, HR drift and load history. `Providers.fetchReadinessSignals()`
+   remains an extension point for wearable providers.
 2. **One session per calendar day.** Two-a-days are not supported; triathletes who need doubles
    must split sessions manually. This is a template/calendar-model constraint, not a prompt bug.
 3. **Load is a proxy.** Running load uses duration/HR (no threshold-pace IF), swimming has no CSS
@@ -106,7 +108,7 @@ meets that definition. Section 5 lists what it still cannot do, honestly.
 ## 6. Verification
 
 ```
-node tests/run-tests.js        # 21 suites, all passing in UTC / Tokyo / Los Angeles
+node tests/run-tests.js        # 22 suites, all passing in UTC / Tokyo / Los Angeles
 node tests/check-ui-syntax.js  # inline UI JS + a11y contract
 node tests/check-docs.js       # documentation links/anchors/sections
 node tests/secret-scan.js      # no committed secrets

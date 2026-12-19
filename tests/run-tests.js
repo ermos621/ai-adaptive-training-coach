@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.6.0');
+    assert.strictEqual(state.appVersion, '1.7.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -671,6 +671,8 @@ function runSuite() {
     assert.throws(() => vm.runInContext('uiRunDailyCoach()', sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext("uiEnhanceProfileText('goals', 'run faster')", sandbox), /Not authorised/);
     assert.throws(() => vm.runInContext('uiGetAvailableModels()', sandbox), /Not authorised/);
+    assert.throws(() => vm.runInContext('uiSaveCheckin({})', sandbox), /Not authorised/);
+    assert.throws(() => vm.runInContext('uiSaveWorkoutFeedback({})', sandbox), /Not authorised/);
 
     // Fail closed when the owner identity cannot be resolved (never trust "active exists").
     env.setActiveEmail('athlete@example.com');
@@ -974,6 +976,59 @@ function runSuite() {
     assert.strictEqual(plan.sevenActive, 7, '7 training days should stay 7 active days');
     assert.ok(plan.sevenRecovery >= 2, '7-day plan needs at least two non-running recovery days');
     assert.ok(plan.sevenRunStreak <= 3, '7-day plan must cap consecutive running days');
+  });
+
+  test('22. optional profile fields, readiness check-in and session feedback feed the coach', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    vm.runInContext(`uiSaveProfile({
+      calendarName: 'Training', goals: 'Run a fast half', schedulePrefs: 'mornings',
+      trainingDays: '4', age: '42', weightKg: '72.5', heightCm: '178', sex: 'male',
+      sportFocus: 'Run', maxSessionMin: '120', preferredLongDay: 'Sunday',
+      preferredRestDays: ['Mon', 'Fri'], equipment: ['Gym', 'Treadmill', 'BadValue'],
+      injuryNotes: 'left calf tightness', maxHR: 185, restingHR: 55, ftpWatts: 0,
+      llmModel: 'auto'
+    })`, sandbox);
+    assert.strictEqual(propsStore.get('ATHLETE_AGE'), '42');
+    assert.strictEqual(propsStore.get('ATHLETE_WEIGHT_KG'), '72.5');
+    assert.strictEqual(propsStore.get('SPORT_FOCUS'), 'Run');
+    assert.strictEqual(propsStore.get('PREFERRED_LONG_DAY'), 'Sunday');
+    assert.strictEqual(propsStore.get('MAX_SESSION_MIN'), '120');
+    assert.strictEqual(JSON.parse(propsStore.get('PREFERRED_REST_DAYS')).join(','), 'Mon,Fri');
+    assert.strictEqual(JSON.parse(propsStore.get('EQUIPMENT')).join(','), 'Gym,Treadmill');
+
+    const state = vm.runInContext('getDashboardState()', sandbox);
+    assert.strictEqual(state.profile.age, 42);
+    assert.strictEqual(state.profile.sportFocus, 'Run');
+    assert.strictEqual(state.profile.preferredLongDay, 'Sunday');
+    assert.strictEqual(state.profile.maxSessionMin, 120);
+
+    const checkin = vm.runInContext(`uiSaveCheckin({
+      sleepHours: '7.5', energy: '2', soreness: '4', stress: '3', pain: '3',
+      restingHR: '48', sick: false, injured: false, travel: false, note: 'poor sleep'
+    })`, sandbox);
+    assert.strictEqual(checkin.sleepHours, 7.5);
+    assert.strictEqual(checkin.energy, 2);
+    const feedback = vm.runInContext(`uiSaveWorkoutFeedback({
+      rpe: '8', feel: 'tired', pain: '2', missed: true, reason: 'work', note: 'late meeting'
+    })`, sandbox);
+    assert.strictEqual(feedback.rpe, 8);
+    assert.strictEqual(feedback.missed, true);
+    assert.strictEqual(feedback.reason, 'work');
+    const after = vm.runInContext('getDashboardState()', sandbox);
+    assert.strictEqual(after.readiness.checkin.energy, 2);
+    assert.strictEqual(after.readiness.recentFeedback.length, 1);
+    assert.strictEqual(after.readiness.recentFeedback[0].feel, 'tired');
+    assertNoDateObjects(after);
+
+    const sickTriggers = vm.runInContext(`Coach.evaluateGatekeeper([], [], { acwr: 1 }, new Date(), { phase: 'BUILD' }, { checkin: { sick: true } })`, sandbox);
+    assert.ok(sickTriggers.some(t => /Illness flagged in daily check-in/.test(t)), 'sick check-in must trigger rest');
+    assert.throws(() => vm.runInContext(`uiSaveProfile({
+      calendarName: 'Training', goals: '', schedulePrefs: '', trainingDays: 4, age: '5',
+      maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'auto'
+    })`, sandbox), /Age/);
+    assert.throws(() => vm.runInContext(`uiSaveCheckin({ energy: 9 })`, sandbox), /Energy/);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);
