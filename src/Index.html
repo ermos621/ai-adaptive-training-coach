@@ -574,6 +574,17 @@
           </div>
           <textarea id="profSchedule" maxlength="500" placeholder="e.g. Mon-Sat mornings, Sun Long Run, Fri Rest"></textarea>
           <p class="field-hint">Include available days and times, long-session day, rest days, fixed commitments and session length.</p>
+          <label for="profTrainingDays">Training days per week</label>
+          <select id="profTrainingDays">
+            <option value="1">1 day</option>
+            <option value="2">2 days</option>
+            <option value="3">3 days</option>
+            <option value="4">4 days</option>
+            <option value="5">5 days</option>
+            <option value="6">6 days</option>
+            <option value="7">7 days</option>
+          </select>
+          <p class="field-hint">Choose 1–7. Your plan schedules this many active days per week; the remaining days are rest/recovery. On 6–7 day settings, at least two days become non-running recovery so you are not running every day.</p>
           <div class="row">
             <div><label for="profCalName">Calendar name</label><input type="text" id="profCalName" maxlength="80"></div>
             <div><label for="profMaxHR">Maximum heart rate (bpm)</label><input type="number" id="profMaxHR" min="120" max="230" step="1"></div>
@@ -949,6 +960,7 @@
       const p = s.profile;
       document.getElementById('profGoals').value = p.goals;
       document.getElementById('profSchedule').value = p.schedulePrefs;
+      document.getElementById('profTrainingDays').value = String(p.trainingDays || 4);
       document.getElementById('profCalName').value = p.calendarName;
       document.getElementById('profMaxHR').value = p.maxHR;
       document.getElementById('profRestHR').value = p.restingHR;
@@ -1175,6 +1187,7 @@
         calendarName: document.getElementById('profCalName').value,
         goals: document.getElementById('profGoals').value,
         schedulePrefs: document.getElementById('profSchedule').value,
+        trainingDays: document.getElementById('profTrainingDays').value,
         maxHR: document.getElementById('profMaxHR').value,
         restingHR: document.getElementById('profRestHR').value,
         ftpWatts: document.getElementById('profFTP').value,

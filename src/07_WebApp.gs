@@ -141,6 +141,7 @@ function getDashboardState() {
     secretsSet: secretsSet,
     profile: {
       calendarName: cfg.calendarName, goals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
+      trainingDays: cfg.trainingDays,
       maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
       llmModel: cfg.llmModel, autoModelFallback: cfg.autoModelFallback,
       includeNutrition: cfg.includeNutrition, notifyEmail: cfg.notifyEmail
@@ -149,6 +150,7 @@ function getDashboardState() {
       maxHR: Config.DEFAULTS.PROFILE_LIMITS.maxHR,
       restingHR: Config.DEFAULTS.PROFILE_LIMITS.restingHR,
       ftpWatts: Config.DEFAULTS.PROFILE_LIMITS.ftpWatts,
+      trainingDays: [1, 7],
       raceTypes: Config.DEFAULTS.RACE_TYPES,
       racePriorities: Config.DEFAULTS.RACE_PRIORITIES
     },
@@ -241,6 +243,7 @@ function uiSaveProfile(p) {
   const ftpWatts = intInRange_(payload.ftpWatts, 0, Config.DEFAULTS.PROFILE_LIMITS.ftpWatts, 'FTP watts');
   const goals = cleanText_(payload.goals, 500, 'Goals');
   const schedulePrefs = cleanText_(payload.schedulePrefs, 500, 'Schedule preferences');
+  const trainingDays = intInRange_(payload.trainingDays, Config.get().trainingDays, [1, 7], 'Training days per week');
   const llmModel = cleanText_(payload.llmModel || 'auto', 80, 'AI model') || 'auto';
   if (llmModel !== 'auto' && !AIRouter.isValidModelId(llmModel)) {
     throw new Error('AI model id is invalid. Press "Load available models" and choose a model from the list.');
@@ -251,6 +254,7 @@ function uiSaveProfile(p) {
   props.setProperty('CALENDAR_NAME', nextCalName);
   props.setProperty('USER_GOALS', goals);
   props.setProperty('SCHEDULE_PREFS', schedulePrefs);
+  props.setProperty('TRAINING_DAYS_PER_WEEK', String(trainingDays));
   props.setProperty('USER_MAX_HR', String(maxHR));
   props.setProperty('USER_RESTING_HR', String(restingHR));
   props.setProperty('USER_FTP_WATTS', String(ftpWatts));

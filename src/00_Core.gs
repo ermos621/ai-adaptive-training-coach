@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -33,6 +33,8 @@ const Config = (() => {
     WEEK_LOAD_GROWTH_MAX: 1.15,
     MAX_CONSECUTIVE_TRAINING_DAYS: 5,
     MAX_CONSECUTIVE_RUN_DAYS: 3,
+    MAX_RUN_DAYS_PER_WEEK: 5,
+    TRAINING_DAYS_PER_WEEK: 4,
     REST_DAYS_PER_WEEK: 2,
     RACE_PROTECT_DAYS: 3,
     ILLNESS_BLOCK_DAYS: 3,
@@ -58,8 +60,12 @@ const Config = (() => {
     return {
       calendarName: props.getProperty('CALENDAR_NAME') || DEFAULTS.CALENDAR_NAME,
       stravaApiBase: props.getProperty('STRAVA_API_BASE') || DEFAULTS.STRAVA_API_BASE,
-      goals: props.getProperty('USER_GOALS') || 'Build general aerobic fitness and strength 4-5 days/week',
-      schedulePrefs: props.getProperty('SCHEDULE_PREFS') || '4-5 training days per week with at least 2 rest days; long session at the weekend; 45-75 min',
+      goals: props.getProperty('USER_GOALS') || 'Build general aerobic fitness and strength 4 days/week',
+      schedulePrefs: props.getProperty('SCHEDULE_PREFS') || '4 training days per week with recovery on the other days; long session at the weekend; 45-75 min',
+      trainingDays: (() => {
+        const raw = parseInt(props.getProperty('TRAINING_DAYS_PER_WEEK'), 10);
+        return Number.isFinite(raw) && raw >= 1 && raw <= 7 ? raw : 4;
+      })(),
       maxHR: intProp(props, 'USER_MAX_HR', 185),
       restingHR: intProp(props, 'USER_RESTING_HR', 55),
       ftpWatts: intProp(props, 'USER_FTP_WATTS', 0),

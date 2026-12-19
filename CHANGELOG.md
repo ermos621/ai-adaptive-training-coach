@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-19
+Configurable training frequency (1–7 days/week) drives plan frequency and effort.
+
+### Added
+- **Training days per week (1–7)** select in **Athlete Profile & AI**. Saved as
+  `TRAINING_DAYS_PER_WEEK`; returned in `getDashboardState().profile.trainingDays`; validated
+  server-side to 1–7. Default is **4 days** (3 rest days).
+- Planning and adjustment prompts now receive `trainingDaysPerWeek` and `restDaysPerWeek`.
+  The model is told to use exactly the chosen number of active days, scale volume/effort to
+  `athleteGoals` (1–2 compact quality, 3–4 balanced, 5–6 more aerobic volume, 7 active-recovery
+  mix), avoid making every day a run or hard day, and respect the rest/hard-day rules.
+
+### Changed
+- Plan validator frequency control:
+  - Full rest days now follow the chosen frequency (`7 - trainingDays` per week) instead of
+    always forcing 2; default 4 days → 3 rest days, 7 days → 0 full rest.
+  - Max **3 consecutive running days** now converts excess runs to **Yoga recovery** (keeps the
+    chosen active day) instead of deleting the day as Rest.
+  - Max **5 running days per 7** (configurable `MAX_RUN_DAYS_PER_WEEK`); 6–7-day plans therefore
+    include at least two non-running recovery days.
+  - Max 5 consecutive strenuous training days; recovery-tier days reset the streak.
+  - 80/20 enforcement now applies to plans with **3+ training sessions** (previously 5+), so
+    3–4-day plans are protected too. Hard days are trimmed down to the cap even when only one
+    key day would remain (safety over keeping a key session).
+- Default schedule preference is now 4 training days/week; default goal text says 4 days/week.
+- Multisport prompt now fits swim/bike/run/BRICK within the chosen number of training days.
+- Version 1.6.0; 21 Node test suites (new training-days persistence and 3/7-day validator test).
+
 ## [1.5.0] - 2026-12-19
 Strava data visibility, safer rest defaults and subscription-aware Auto model selection.
 

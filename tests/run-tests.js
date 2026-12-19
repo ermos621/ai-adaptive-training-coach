@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.5.0');
+    assert.strictEqual(state.appVersion, '1.6.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -926,6 +926,54 @@ function runSuite() {
 
     propsStore.delete('STRAVA_REFRESH_TOKEN');
     assert.throws(() => vm.runInContext('uiGetRecentActivities(true)', sandbox), /Connect Strava first/);
+  });
+
+  test('21. trainingDaysPerWeek (1-7) is saved and drives plan frequency/effort', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    const saved = vm.runInContext(`uiSaveProfile({
+      calendarName: 'Training', goals: 'Build strength and run a 10K',
+      schedulePrefs: 'weekday mornings', trainingDays: '5',
+      maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'auto'
+    })`, sandbox);
+    assert.ok(/saved/i.test(saved));
+    assert.strictEqual(propsStore.get('TRAINING_DAYS_PER_WEEK'), '5');
+    const state = vm.runInContext('getDashboardState()', sandbox);
+    assert.strictEqual(state.profile.trainingDays, 5);
+    assert.strictEqual(JSON.stringify(state.limits.trainingDays), JSON.stringify([1, 7]));
+    assert.throws(() => vm.runInContext(`uiSaveProfile({
+      calendarName: 'Training', goals: '', schedulePrefs: '',
+      maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'auto', trainingDays: 8
+    })`, sandbox), /Training days per week/);
+
+    const planResult = vm.runInContext(`(function () {
+      const mk = i => ({
+        date: DateUtil.shift('2027-06-01', i), title: 'Easy run', startHour: 7,
+        durationMin: 60, sport: 'Run', tier: 'SUPPORT', intensity: 'EASY',
+        targetKm: 8, description: 'z2'
+      });
+      const days = [0, 1, 2, 3, 4, 5, 6].map(mk);
+      const three = Coach.validateGeneratedPlan(days, '2027-06-01', 7, [], { phase: 'BASE_BUILD' }, { trainingDays: 3 });
+      const seven = Coach.validateGeneratedPlan(days, '2027-06-01', 7, [], { phase: 'BASE_BUILD' }, { trainingDays: 7 });
+      return JSON.stringify({
+        threeRest: three.filter(d => d.sport === 'Rest').length,
+        sevenRest: seven.filter(d => d.sport === 'Rest').length,
+        sevenActive: seven.filter(d => d.sport !== 'Rest').length,
+        sevenRecovery: seven.filter(d => d.tier === 'RECOVERY' && d.sport !== 'Rest').length,
+        sevenRunStreak: (function () {
+          let best = 0, cur = 0;
+          seven.forEach(d => { if (d.sport === 'Run') { cur++; best = Math.max(best, cur); } else cur = 0; });
+          return best;
+        })()
+      });
+    })()`, sandbox);
+    const plan = JSON.parse(planResult);
+    assert.strictEqual(plan.threeRest, 4, '3 training days/week should leave 4 rest days');
+    assert.strictEqual(plan.sevenRest, 0, '7 training days/week should not add full rest days');
+    assert.strictEqual(plan.sevenActive, 7, '7 training days should stay 7 active days');
+    assert.ok(plan.sevenRecovery >= 2, '7-day plan needs at least two non-running recovery days');
+    assert.ok(plan.sevenRunStreak <= 3, '7-day plan must cap consecutive running days');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

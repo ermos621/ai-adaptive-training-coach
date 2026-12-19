@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 20 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 21 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings
@@ -49,6 +49,17 @@ project's developer check.
 Prompts live in `src/04_AIRouter.gs` (`generatePlan`, `adjustPlan`, `enhanceProfileText`). Keep
 the response schemas in sync with the fields the code reads. AI output is always validated by
 `Coach.validateGeneratedPlan` / `Coach.validatePatches`; do not remove those guardrails.
+
+### Changing training frequency / rest rules
+`TRAINING_DAYS_PER_WEEK` (1–7) is saved by `uiSaveProfile`, read by `Config.get().trainingDays`,
+and sent to both plan prompts as `trainingDaysPerWeek` / `restDaysPerWeek`. The hard guardrails
+live in `Coach.validateGeneratedPlan` → `ensureRestDays(kept, trainingDays)`:
+- rest target = `7 - trainingDays` per 7 (default 4 → 3 rest);
+- max 3 consecutive running days → excess runs become Yoga recovery (active day preserved);
+- max 5 running days per 7 (`MAX_RUN_DAYS_PER_WEEK`);
+- max 5 consecutive strenuous training days (recovery-tier days reset the streak);
+- 80/20 is enforced for 3+ training sessions.
+Pass `{ trainingDays: cfg.trainingDays }` whenever you add another `validateGeneratedPlan` call.
 
 ### Changing the model list
 Do **not** hardcode a model list. `AIRouter.listAvailableModels()` reads Gemini `/models` and

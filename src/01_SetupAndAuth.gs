@@ -150,6 +150,8 @@ function setupInitialPlan() {
     athleteGoals: cfg.goals,
     athleteMetrics: athleteMetrics,
     schedulePrefs: cfg.schedulePrefs,
+    trainingDaysPerWeek: cfg.trainingDays,
+    restDaysPerWeek: 7 - cfg.trainingDays,
     includeNutrition: cfg.includeNutrition,
     seasonContext: seasonCtx,
     recent7DaysActuals: recent7d,
@@ -162,7 +164,8 @@ function setupInitialPlan() {
     startStr,
     Config.DEFAULTS.PLAN_BLOCK_DAYS,
     recent7d,
-    seasonCtx
+    seasonCtx,
+    { trainingDays: cfg.trainingDays }
   );
   const res = CalendarRepo.writeGeneratedDays(cal, safeDays);
   if (generated.updatedMemory) props.setProperty('COACH_MEMORY', generated.updatedMemory.slice(0, 450));

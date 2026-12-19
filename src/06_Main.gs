@@ -135,13 +135,14 @@ function runDailyCoach() {
       const gen = AIRouter.generatePlan({
         startDate: horizonStartStr, daysCount: Config.DEFAULTS.LOOKAHEAD_DAYS,
         athleteGoals: cfg.goals, schedulePrefs: cfg.schedulePrefs,
+        trainingDaysPerWeek: cfg.trainingDays, restDaysPerWeek: 7 - cfg.trainingDays,
         athleteMetrics: athleteMetrics, includeNutrition: cfg.includeNutrition,
         seasonContext: seasonCtx, loadMetrics: acwr,
         lastEvaluatedActuals: actuals, recentSportVolume: sportVolume,
         coachMemory: props.getProperty('COACH_MEMORY') || 'Continuing training.'
       }, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
-      const safeDays = Coach.validateGeneratedPlan(gen.days, horizonStartStr, Config.DEFAULTS.LOOKAHEAD_DAYS, recent7, seasonCtx);
+      const safeDays = Coach.validateGeneratedPlan(gen.days, horizonStartStr, Config.DEFAULTS.LOOKAHEAD_DAYS, recent7, seasonCtx, { trainingDays: cfg.trainingDays });
       ensureBudget('writing the generated plan');
       const res = CalendarRepo.writeGeneratedDays(cal, safeDays);
       if (gen.updatedMemory) props.setProperty('COACH_MEMORY', gen.updatedMemory.slice(0, 450));
@@ -164,6 +165,8 @@ function runDailyCoach() {
       triggerReasons: triggers,
       athleteGoals: cfg.goals,
       schedulePrefs: cfg.schedulePrefs,
+      trainingDaysPerWeek: cfg.trainingDays,
+      restDaysPerWeek: 7 - cfg.trainingDays,
       athleteMetrics: athleteMetrics,
       seasonContext: seasonCtx,
       loadMetrics: acwr,

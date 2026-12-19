@@ -718,6 +718,19 @@ const Coach = (() => {
     day.isLong = false;
   }
 
+  // Keep the day active but make it genuine recovery when a run streak is too long.
+  function toRecovery(day) {
+    day.sport = 'Yoga';
+    day.title = 'Recovery mobility';
+    day.intensity = 'EASY';
+    day.tier = 'RECOVERY';
+    day.targetKm = 0;
+    day.durationMin = Math.min(Math.max(day.durationMin || 30, 10), 30);
+    day.gymMin = 0;
+    day.isLong = false;
+    day.description = 'Easy mobility, stretching and breathwork. Keep it light — this is recovery, not a workout.';
+  }
+
   function applyPhaseRules(kept, phase, seasonCtx) {
     const raceDate = seasonCtx && seasonCtx.nextRace ? seasonCtx.nextRace.date : null;
     kept.forEach(d => {
@@ -755,16 +768,18 @@ const Coach = (() => {
     return kept;
   }
 
-  function ensureRestDays(kept) {
+  function ensureRestDays(kept, trainingDays) {
     if (kept.length < 7) return kept;
+    const targetDays = clampInt(trainingDays, 1, 7, Config.DEFAULTS.TRAINING_DAYS_PER_WEEK);
 
-    // No more than 3 consecutive running days (protects against "running every day").
+    // No more than 3 consecutive running days; convert excess runs to active recovery
+    // (Yoga) rather than deleting the training day the user explicitly asked for.
     let runStreak = 0;
     kept.forEach(d => {
       if (d.sport === 'Run') {
         runStreak++;
         if (runStreak > Config.DEFAULTS.MAX_CONSECUTIVE_RUN_DAYS) {
-          toRest(d);
+          toRecovery(d);
           runStreak = 0;
         }
       } else {
@@ -772,9 +787,19 @@ const Coach = (() => {
       }
     });
 
+    // Cap running days per rolling 7 (default max 5) so high-frequency users still
+    // get non-running recovery/cross-training days.
+    const maxRuns = Math.ceil((kept.length / 7) * Config.DEFAULTS.MAX_RUN_DAYS_PER_WEEK);
+    let runCount = kept.filter(d => d.sport === 'Run').length;
+    for (let i = kept.length - 1; i >= 0 && runCount > maxRuns; i--) {
+      if (kept[i].sport !== 'Run' || kept[i].isLong) continue;
+      toRecovery(kept[i]);
+      runCount--;
+    }
+
     let streak = 0;
     kept.forEach(d => {
-      if (d.sport === 'Rest') { streak = 0; return; }
+      if (d.sport === 'Rest' || d.tier === 'RECOVERY') { streak = 0; return; }
       streak++;
       if (streak > Config.DEFAULTS.MAX_CONSECUTIVE_TRAINING_DAYS) {
         toRest(d);
@@ -782,11 +807,11 @@ const Coach = (() => {
       }
     });
 
-    // At least two full rest days per 7 (4 in a 14-day block), never just one.
-    const needed = Math.max(
-      Config.DEFAULTS.REST_DAYS_PER_WEEK,
-      Math.ceil((kept.length / 7) * Config.DEFAULTS.REST_DAYS_PER_WEEK)
-    );
+    // Rest count follows the athlete's chosen training days (1-7). Default 4 training
+    // days means 3 full rest days per 7; choosing 7 only works because the run rules
+    // above convert part of the week to non-running recovery.
+    const restPerWeek = 7 - targetDays;
+    const needed = Math.ceil((kept.length / 7) * restPerWeek);
     let restCount = kept.filter(d => d.sport === 'Rest').length;
     while (restCount < needed) {
       let idx = -1, best = Infinity;
@@ -832,7 +857,8 @@ const Coach = (() => {
 
   function applyIntensityDistribution(kept) {
     const training = kept.filter(d => d.sport !== 'Rest');
-    if (training.length < 5) return kept;
+    // Enforce 80/20 on any plan with 3+ sessions; 1-2 day plans keep their quality session.
+    if (training.length < 3) return kept;
     const total = training.reduce((s, d) => s + (d.durationMin || 0), 0);
     if (total <= 0) return kept;
 
@@ -841,11 +867,10 @@ const Coach = (() => {
     let hardMin = hardDays.reduce((s, d) => s + (d.durationMin || 0), 0);
     if (hardMin <= maxHardMin) return kept;
 
-    // Trim from the end of the block, always keeping at least one key session.
+    // Trim from the end of the block until the 80/20 cap is met (safety beats keeping a key day).
     const ordered = hardDays.slice().sort((a, b) => b.date.localeCompare(a.date));
     for (const d of ordered) {
-      const remaining = training.filter(x => x.intensity === 'HARD').length;
-      if (hardMin <= maxHardMin || remaining <= 1) break;
+      if (hardMin <= maxHardMin) break;
       d.intensity = 'EASY';
       d.tier = 'SUPPORT';
       hardMin -= d.durationMin || 0;
@@ -860,8 +885,9 @@ const Coach = (() => {
    * @param {number} daysCount
    * @param {Array} recentActuals
    * @param {Object} [seasonCtx]
+   * @param {Object} [opts] { trainingDays: 1..7 }
    */
-  function validateGeneratedPlan(days, startStr, daysCount, recentActuals, seasonCtx) {
+  function validateGeneratedPlan(days, startStr, daysCount, recentActuals, seasonCtx, opts) {
     if (!Array.isArray(days) || !days.length) return [];
     const count = daysCount || Config.DEFAULTS.PLAN_BLOCK_DAYS;
     const phase = (seasonCtx && seasonCtx.phase) || 'BUILD';
@@ -948,7 +974,8 @@ const Coach = (() => {
         kept.push(copy);
       });
 
-    ensureRestDays(kept);
+    const trainingDays = clampInt(opts && opts.trainingDays, 1, 7, Config.get().trainingDays);
+    ensureRestDays(kept, trainingDays);
     applyWeeklyProgression(kept);
     applyIntensityDistribution(kept);
     applyPhaseRules(kept, phase, seasonCtx);

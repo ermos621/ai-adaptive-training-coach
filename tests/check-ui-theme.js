@@ -106,7 +106,9 @@ const required = [
   ['access tier note', /id="planNote"/],
   ['Strava data card', /id="stravaActivities"/],
   ['Strava data loader', /function loadStravaActivities\(/],
-  ['Strava data summary', /function renderStravaActivities\(/]
+  ['Strava data summary', /function renderStravaActivities\(/],
+  ['training days selector', /id="profTrainingDays"/],
+  ['training days saved', /trainingDays: document\.getElementById\('profTrainingDays'\)\.value/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

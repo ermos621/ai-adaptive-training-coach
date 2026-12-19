@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.5.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.6.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -11,7 +11,7 @@ Instead of sending your whole workout history to an AI every day, this app split
 - **Per-sport comparison:** the coach compares what was planned with what was uploaded for each sport separately, so a long ride can never "cover" a missed run, and the trigger tells you which sport was missed.
 - **80/20 distribution:** at least 80% of weekly endurance time is easy (Z1–Z2). If the AI proposes too much hard work, the code rebalances it to easy volume.
 - **Hard/easy guardrails:** a code-level validator rejects AI edits that stack `HARD` days, put hard work less than 48 h apart in the same sport, place hard work next to the long session, or move `[RACE]`/`[LOCKED]` events.
-- **Load ceilings:** weekly volume may grow at most 15% week-on-week, there are at least **2 full rest days per 7 days**, never more than **3 consecutive running days**, and never more than **5 consecutive training days**.
+- **Frequency & load ceilings:** you choose **1–7 training days per week** (default 4 → 3 rest days). Weekly volume grows at most 15% week-on-week, there are never more than **5 running days per 7**, **3 consecutive running days**, or **5 consecutive strenuous training days**. On 6–7 day settings at least two days are non-running recovery; plans with 3+ sessions follow 80/20.
 - **Taper & race week:** taper length depends on race type (5K → ultra/triathlon). Nothing hard is scheduled in the last 3 days before a race, and the ±3-day race window cannot be changed by the AI.
 - **Illness:** `[SICK]` blocks hard sessions for 3 days in code, not just in the prompt.
 - **Deload awareness:** a 4th week should be a deload (−40–50% volume); the weekly review flags it and the model is instructed to plan it.
@@ -53,6 +53,15 @@ In **Athlete Profile & AI**, write a few rough words in **Your training goals** 
 - **Schedule:** available days and times, long-session day, rest days, fixed commitments, session duration limit, double-session preference.
 
 It only expands what you wrote (it is instructed not to invent injuries, races or availability), the result is placed in the textarea for you to review, and nothing is saved until you press **Save my profile**. Each field is capped at 500 characters.
+
+### Choosing training days per week
+In **Athlete Profile & AI**, choose **Training days per week** from 1 to 7 and save. The next plan uses exactly that many active days per 7 (the remaining days are rest/recovery), and effort/volume is matched to your goal:
+- **1–2 days:** compact quality / full-body sessions.
+- **3–4 days:** balanced build with recovery.
+- **5–6 days:** more aerobic volume with genuine recovery.
+- **7 days:** active-recovery mix; at least two non-running recovery days and no more than 3 consecutive running days.
+
+The plan validator enforces frequency and safety even if the model tries a different layout. Existing calendar workouts are not rewritten automatically — clear the unlocked plan and create a new one to apply the new setting.
 
 ### Choosing an AI model
 **Auto** is recommended: after loading models it shows **Google Gemini access detected** and which model it will use. Free access → newest Flash; paid access (Pro/premium models visible) → premium model first with Flash fallback. To use another model your key has access to, press **Load available models**; the dropdown is filled live from your Gemini account’s `/models` endpoint (chat models only, cached 6 hours; the button refreshes). The Gemini API has no billing endpoint, so the paid/free label is inferred from the models your key can see. If you choose a model that later becomes unavailable, keep **Auto-fallback** ticked so the coach can move to another candidate.
