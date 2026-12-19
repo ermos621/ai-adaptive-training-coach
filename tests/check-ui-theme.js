@@ -119,7 +119,12 @@ const required = [
   ['plan move control', /function moveSession\(/],
   ['plan lock control', /function toggleSessionLock\(/],
   ['plan delete control', /function deleteSession\(/],
-  ['backup download', /function downloadBackup\(/]
+  ['backup download', /function downloadBackup\(/],
+  ['morning reminder button', /id="reminderBtn"/],
+  ['data sources grid', /id="sourcesGrid"/],
+  ['CSV import input', /id="activityFile"/],
+  ['CSV import handler', /function importActivities\(/],
+  ['source renderer', /function renderSources\(/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

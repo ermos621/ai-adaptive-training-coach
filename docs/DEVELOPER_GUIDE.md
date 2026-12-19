@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 24 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 26 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings
@@ -104,6 +104,7 @@ reintroduce bright cyan/blue "AI" colours.
   `.clasp.json` or `.clasprc.json`.
 - User data: `LOAD_HISTORY_28D`, `SPORT_VOLUME_7D`, `SEASON_RACES`, `COACH_MEMORY`,
   `DAILY_CHECKINS`, `WORKOUT_FEEDBACK`,
+  `DATA_SOURCES`, `IMPORTED_ACTIVITIES`, `MORNING_REMINDER`,
   `LAST_RUN_*`, `SCHEMA_VERSION`; metadata lives in the `coach_meta` Calendar tag.
 - Readiness/feedback live in `Athlete` (`src/00_Core.gs`); endpoints `uiSaveCheckin` and
   `uiSaveWorkoutFeedback` validate input, the gatekeeper reads check-in triggers, and the nightly
@@ -113,3 +114,8 @@ reintroduce bright cyan/blue "AI" colours.
   coach-managed, non-race, real (non-recurring) events. Locked sessions are never moved/deleted.
 - `uiExportData` is the backup surface; it deliberately excludes Script Properties credentials
   and OAuth tokens. `getDashboardState().trends` is the 28-day `Coach.dailySeries` load series.
+- CSV imports are parsed client-side into rows, validated by `uiImportActivities`, stored in
+  `IMPORTED_ACTIVITIES`, and read by `ImportedAdapter` in `02_Providers.gs`; imported rows are
+  dropped when Strava/Hevy already covers the same day + sport. Apple Health XML is not parsed.
+- Android no-link builds: `-PcoachUrl` / GitHub `COACH_URL` → `BuildConfig.COACH_URL`; the app
+  opens it automatically. Generic builds keep the URL field. See `android/README.md`.

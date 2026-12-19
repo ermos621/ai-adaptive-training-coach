@@ -585,6 +585,7 @@
               <button class="btn btn-secondary js-action" onclick="runDiagnostics(this)">Show diagnostics</button>
               <button class="btn btn-secondary js-action" onclick="openStravaData()">Check Strava data</button>
               <button class="btn btn-secondary js-action" onclick="downloadBackup(this)">Download backup</button>
+              <button class="btn btn-secondary js-action" id="reminderBtn" onclick="toggleReminders(this)">Turn on morning reminders</button>
             </div>
             <div class="btn-row">
               <button class="btn btn-danger js-action" onclick="clearUnlocked(this)">Clear unlocked training plan</button>
@@ -842,6 +843,41 @@
           <p class="muted small" id="stravaDataStatus" role="status">Not checked yet.</p>
           <div id="stravaActivities"></div>
         </div>
+
+        <div class="card">
+          <h2>4. Data sources &amp; import (optional)</h2>
+          <p class="section-intro">Garmin, Wahoo, Suunto and COROS usually reach the coach through Strava. Apple Health can be exported/converted to CSV. Tick the sources you use.</p>
+          <div class="option-grid" id="sourcesGrid">
+            <label><input type="checkbox" value="Strava" id="srcStrava"> Strava</label>
+            <label><input type="checkbox" value="Garmin" id="srcGarmin"> Garmin</label>
+            <label><input type="checkbox" value="Wahoo" id="srcWahoo"> Wahoo</label>
+            <label><input type="checkbox" value="Suunto" id="srcSuunto"> Suunto</label>
+            <label><input type="checkbox" value="COROS" id="srcCoros"> COROS</label>
+            <label><input type="checkbox" value="Apple Health" id="srcApple"> Apple Health</label>
+            <label><input type="checkbox" value="Hevy" id="srcHevy"> Hevy</label>
+            <label><input type="checkbox" value="Other" id="srcOther"> Other</label>
+          </div>
+          <div class="btn-row" style="margin-top:0">
+            <button class="btn btn-secondary js-action" onclick="saveSources(this)">Save data sources</button>
+          </div>
+          <label for="importSource" style="margin-top:16px">Import activities as</label>
+          <select id="importSource">
+            <option value="Garmin">Garmin</option>
+            <option value="Wahoo">Wahoo</option>
+            <option value="Suunto">Suunto</option>
+            <option value="COROS">COROS</option>
+            <option value="Apple Health">Apple Health</option>
+            <option value="Hevy">Hevy</option>
+            <option value="Other">Other</option>
+          </select>
+          <label for="activityFile">CSV file</label>
+          <input type="file" id="activityFile" accept=".csv,text/csv">
+          <div class="btn-row">
+            <button class="btn btn-secondary js-action" onclick="importActivities(this)">Import activities</button>
+          </div>
+          <p class="field-hint">CSV columns: <code>date,sport,name,minutes,km,avg_hr</code> (header optional). Keep rows to the days you want; imports are merged as fallback and only fill gaps not already covered by Strava/Hevy on the same day + sport. Apple Health: export/convert to CSV first (e.g. Shortcuts or Health Auto Export); raw Health XML is not parsed here.</p>
+          <p class="muted small" id="importStatus" role="status"></p>
+        </div>
       </div>
     </main>
 
@@ -988,6 +1024,7 @@
       }
       document.getElementById('calNameSpan').textContent = s.calendarName;
       document.getElementById('versionLine').textContent = 'v' + (s.appVersion || '?') + ' (schema ' + (s.schemaVersion || 0) + ')';
+      document.getElementById('reminderBtn').textContent = s.reminderActive ? 'Turn off morning reminders' : 'Turn on morning reminders';
 
       renderTimeZone(s);
       renderBadges(s);
@@ -1026,6 +1063,7 @@
       renderProfile(s);
       renderKeyPlaceholders(s);
       renderReadiness(s);
+      renderSources(s);
       renderPlanNote();
 
       if (s.secretsSet.gemini && !MODELS_LOADED) {
@@ -1179,6 +1217,11 @@
       });
     }
 
+    function toggleReminders(btn) {
+      const enable = !(STATE && STATE.reminderActive);
+      callServer('uiSetReminders', [enable], btn, msg => { showToast(msg); loadState(); });
+    }
+
     function renderRaces(races) {
       const el = document.getElementById('racesList');
       el.innerHTML = !races.length
@@ -1255,6 +1298,72 @@
           ? 'Last feedback: ' + fb.date + (fb.rpe ? ' · RPE ' + fb.rpe : '') + (fb.missed ? ' · missed' : '') + (fb.feel ? ' · ' + fb.feel : '')
           : 'No feedback logged yet.';
       }
+    }
+
+    function renderSources(s) {
+      const ds = (s.profile && s.profile.dataSources) || ['Strava'];
+      document.querySelectorAll('#sourcesGrid input[type="checkbox"]').forEach(el => {
+        el.checked = ds.indexOf(el.value) !== -1;
+      });
+    }
+
+    function saveSources(btn) {
+      const sources = Array.prototype.map.call(document.querySelectorAll('#sourcesGrid input:checked'), el => el.value);
+      callServer('uiSaveSources', [sources], btn, msg => { showToast(msg); loadState(); });
+    }
+
+    function parseCsvActivities(text) {
+      const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+      const split = line => line.split(/[,;\t]/).map(c => c.trim().replace(/^"|"$/g, ''));
+      const header = split(lines[0]).map(x => x.toLowerCase());
+      let start = 0;
+      const idx = { date: 0, sport: 1, name: 2, minutes: 3, km: 4, avg_hr: 5 };
+      if (header.indexOf('date') !== -1) {
+        ['date', 'sport', 'name', 'minutes', 'km'].forEach(k => {
+          const i = header.indexOf(k);
+          if (i !== -1) idx[k] = i;
+        });
+        const hrI = header.map((h, i) => /hr|heart/.test(h) ? i : -1).filter(i => i >= 0)[0];
+        if (hrI !== undefined) idx.avg_hr = hrI;
+        start = 1;
+      }
+      const out = [];
+      for (let i = start; i < lines.length; i++) {
+        const c = split(lines[i]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(c[idx.date] || '')) continue;
+        out.push({
+          date: c[idx.date],
+          sport: c[idx.sport] || 'Workout',
+          name: c[idx.name] || 'Imported workout',
+          min: parseFloat(c[idx.minutes]),
+          km: parseFloat(c[idx.km]) || 0,
+          avgHR: c[idx.avg_hr] === undefined || c[idx.avg_hr] === '' ? null : parseInt(c[idx.avg_hr], 10)
+        });
+      }
+      return out;
+    }
+
+    function importActivities(btn) {
+      const input = document.getElementById('activityFile');
+      const file = input && input.files && input.files[0];
+      if (!file) { showToast('Choose a CSV file first.', true); return; }
+      if (file.size > 1000000) { showToast('CSV is too large (max 1 MB).', true); return; }
+      const reader = new FileReader();
+      reader.onerror = () => showToast('Could not read that file.', true);
+      reader.onload = () => {
+        const activities = parseCsvActivities(reader.result);
+        if (!activities.length) { showToast('No valid rows. Use date,sport,name,minutes,km,avg_hr.', true); return; }
+        const status = document.getElementById('importStatus');
+        if (status) status.textContent = 'Importing ' + activities.length + ' rows…';
+        callServer('uiImportActivities', [activities, document.getElementById('importSource').value], btn, msg => {
+          if (status) status.textContent = msg;
+          showToast(msg);
+          input.value = '';
+          loadState();
+        });
+      };
+      reader.readAsText(file);
     }
 
     function saveCheckin(btn) {
@@ -1663,7 +1772,12 @@
         list.innerHTML = '<p class="muted">No activities returned for the last 7 days. If you trained, open Strava to confirm the activity synced, then check again.</p>';
         return;
       }
-      const sourceName = src => src === 'hevy' ? 'Hevy' : (src === 'strava-hevy' ? 'Strava + Hevy' : 'Strava');
+      const sourceName = src => {
+        if (!src || src === 'strava') return 'Strava';
+        if (src === 'strava-hevy') return 'Strava + Hevy';
+        if (src === 'imported') return 'Imported';
+        return src;
+      };
       list.innerHTML = items.map(a => {
         const parts = [];
         if (a.km) parts.push('<span><strong>' + escapeHtml(String(a.km)) + '</strong> km</span>');

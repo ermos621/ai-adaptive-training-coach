@@ -151,6 +151,7 @@ function getDashboardState() {
     calendarName: cal ? cal.getName() : cfg.calendarName,
     triggerActive: triggerActive,
     triggerInstalledAt: props.getProperty('TRIGGER_INSTALLED_AT') || null,
+    reminderActive: (props.getProperty('MORNING_REMINDER') || 'false').toLowerCase() === 'true',
     lastRun: lastRunFromProps_(props),
     setupComplete: secretsSet.gemini && secretsSet.stravaClient && secretsSet.stravaConnected && triggerActive,
     secretsSet: secretsSet,
@@ -159,6 +160,7 @@ function getDashboardState() {
       trainingDays: cfg.trainingDays,
       age: cfg.age, weightKg: cfg.weightKg, heightCm: cfg.heightCm, sex: cfg.sex,
       sportFocus: cfg.sportFocus, equipment: cfg.equipment,
+      dataSources: cfg.dataSources,
       preferredRestDays: cfg.preferredRestDays, preferredLongDay: cfg.preferredLongDay,
       maxSessionMin: cfg.maxSessionMin, injuryNotes: cfg.injuryNotes,
       maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
@@ -176,6 +178,7 @@ function getDashboardState() {
       maxSessionMin: Config.DEFAULTS.PROFILE_LIMITS.maxSessionMin,
       sportFocus: Config.DEFAULTS.SPORT_FOCUS,
       equipmentOptions: Config.DEFAULTS.EQUIPMENT_OPTIONS,
+      activitySources: Config.DEFAULTS.ACTIVITY_SOURCES,
       weekdays: Config.DEFAULTS.WEEKDAYS,
       longDays: Config.DEFAULTS.LONG_DAYS,
       sexOptions: Config.DEFAULTS.SEX_OPTIONS,
@@ -381,7 +384,7 @@ function uiGetRecentActivities(refresh) {
         date: DateUtil.format(new Date(a.startMs), tz),
         name: String(a.name || 'Workout'),
         sport: String(a.sport || a.type || 'Workout'),
-        source: String(a.source || 'strava'),
+        source: String(a.importedSource || a.source || 'strava'),
         km: +km.toFixed(1),
         min: min,
         avgHR: a.avgHR || null,
@@ -532,6 +535,63 @@ function uiDeleteSession(eventId) {
 }
 
 /**
+ * Saves the optional list of services the athlete uses. Activities still arrive via
+ * Strava/Hevy or CSV import; this is used for labels and setup guidance.
+ * @param {string[]} sources
+ */
+function uiSaveSources(sources) {
+  Auth.assertOwner();
+  const clean = (Array.isArray(sources) ? sources : [])
+    .filter((x, i, a) => Config.DEFAULTS.ACTIVITY_SOURCES.indexOf(x) !== -1 && a.indexOf(x) === i);
+  PropertiesService.getScriptProperties().setProperty('DATA_SOURCES', JSON.stringify(clean.length ? clean : ['Strava']));
+  return 'Data sources saved.';
+}
+
+/**
+ * Imports up to 80 CSV rows (date,sport,name,minutes,km,avg_hr) for Garmin/Wahoo/Suunto/
+ * COROS/Apple Health/other. Keeps the most recent 40; Strava/Hevy-covered days win on merge.
+ * @param {Object[]} activities
+ * @param {string} source
+ */
+function uiImportActivities(activities, source) {
+  Auth.assertOwner();
+  const src = Config.DEFAULTS.ACTIVITY_SOURCES.indexOf(source) !== -1 ? source : 'Other';
+  const today = DateUtil.format(new Date(), Session.getScriptTimeZone());
+  const clean = (Array.isArray(activities) ? activities : []).slice(0, 80).map(a => {
+    const r = a || {};
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? String(r.date) : '';
+    const min = Math.round(Number(r.min));
+    const km = Number(r.km);
+    const hr = r.avgHR === '' || r.avgHR === null || r.avgHR === undefined ? null : Math.round(Number(r.avgHR));
+    return {
+      date: date,
+      sport: String(r.sport || 'Workout').slice(0, 40),
+      name: String(r.name || 'Imported workout').slice(0, 100),
+      min: Number.isFinite(min) ? Math.min(600, Math.max(1, min)) : 0,
+      km: Number.isFinite(km) ? Math.min(1000, Math.max(0, +km.toFixed(1))) : 0,
+      avgHR: hr === null ? null : (Number.isFinite(hr) && hr >= 30 && hr <= 230 ? hr : null),
+      source: src
+    };
+  }).filter(r => r.date && r.date <= today && r.min > 0);
+  if (!clean.length) throw new Error('No valid activities found. Use columns: date,sport,name,minutes,km,avg_hr.');
+
+  const props = PropertiesService.getScriptProperties();
+  let existing = [];
+  try {
+    const parsed = JSON.parse(props.getProperty('IMPORTED_ACTIVITIES') || '[]');
+    if (Array.isArray(parsed)) existing = parsed;
+  } catch (_) {}
+  const byKey = {};
+  existing.concat(clean).forEach(r => { byKey[r.date + '|' + r.sport + '|' + r.min] = r; });
+  const merged = Object.keys(byKey).map(k => byKey[k])
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 40);
+  props.setProperty('IMPORTED_ACTIVITIES', JSON.stringify(merged));
+  clearRecentActivitiesCache_();
+  return `Imported ${clean.length} ${src} activit${clean.length === 1 ? 'y' : 'ies'}; kept the most recent ${merged.length} imported rows.`;
+}
+
+/**
  * Downloads a JSON backup of athlete data (no API keys or OAuth tokens).
  * @returns {Object}
  */
@@ -559,6 +619,8 @@ function uiExportData() {
       notifyEmail: cfg.notifyEmail
     },
     races: safeJsonArray(props.getProperty('SEASON_RACES')),
+    dataSources: cfg.dataSources,
+    importedActivities: safeJsonArray(props.getProperty('IMPORTED_ACTIVITIES')),
     checkins: Athlete.recentCheckins(props, 30),
     feedback: Athlete.recentFeedback(props, 30),
     coachMemory: props.getProperty('COACH_MEMORY') || '',
@@ -680,6 +742,20 @@ function uiInstallTrigger() {
   Auth.assertOwner();
   installDailyTrigger();
   return 'Nightly 10:00 PM auto-sync enabled.';
+}
+
+/**
+ * Turns the opt-in 07:00 morning reminder email on/off (also installs/removes its trigger).
+ * @param {boolean} enabled
+ */
+function uiSetReminders(enabled) {
+  Auth.assertOwner();
+  if (enabled) {
+    installReminderTrigger();
+    return 'Morning reminder email enabled (07:00 project time, on days with calendar sessions).';
+  }
+  removeReminderTrigger();
+  return 'Morning reminder email disabled.';
 }
 
 function uiRunSelfTests() {

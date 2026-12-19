@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private Button primaryButton;
     private Button secondaryButton;
     private SharedPreferences prefs;
+    private boolean autoOpened = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,17 +72,36 @@ public class MainActivity extends Activity {
             urlInput.setText(saved);
             urlInput.setSelection(saved.length());
         }
+        String baked = bakedUrl();
+        if (TextUtils.isEmpty(saved) && !TextUtils.isEmpty(baked)) {
+            prefs.edit().putString(KEY_URL, baked).apply();
+            urlInput.setText(baked);
+            urlInput.setSelection(baked.length());
+        }
         refreshState();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        // With a build-time URL the app opens the coach immediately; no first-run link entry.
+        if (!autoOpened && !TextUtils.isEmpty(bakedUrl()) && !TextUtils.isEmpty(savedUrl())) {
+            autoOpened = true;
+            openCoach(savedUrl());
+            return;
+        }
         refreshState();
     }
 
     private String savedUrl() {
         return prefs.getString(KEY_URL, "");
+    }
+
+    /** URL baked into this build (-PcoachUrl / COACH_URL secret); empty for generic builds. */
+    private String bakedUrl() {
+        String url = BuildConfig.COACH_URL == null ? "" : BuildConfig.COACH_URL.trim();
+        if (TextUtils.isEmpty(url)) return "";
+        return validate(url) == null ? url : "";
     }
 
     private void refreshState() {

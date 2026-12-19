@@ -46,7 +46,14 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        env:
+          COACH_URL: ${{ secrets.COACH_URL }}
+        run: |
+          if [ -n "$COACH_URL" ]; then
+            gradle assembleDebug --no-daemon --stacktrace -PcoachUrl="$COACH_URL"
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Report APK
         run: |

@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -53,6 +53,7 @@ const Config = (() => {
     WEEKDAYS: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     LONG_DAYS: ['Flexible', 'Saturday', 'Sunday'],
     SEX_OPTIONS: ['', 'female', 'male', 'other'],
+    ACTIVITY_SOURCES: ['Strava', 'Garmin', 'Wahoo', 'Suunto', 'COROS', 'Apple Health', 'Hevy', 'Other'],
     RACE_TYPES: ['HalfMarathon', 'Marathon', 'Ultra', '10K', '5K', 'Triathlon', 'Cycling', 'Strength'],
     RACE_PRIORITIES: ['A', 'B']
   };
@@ -106,6 +107,10 @@ const Config = (() => {
       sex: (DEFAULTS.SEX_OPTIONS.indexOf(props.getProperty('ATHLETE_SEX') || '') !== -1) ? (props.getProperty('ATHLETE_SEX') || '') : '',
       sportFocus: (DEFAULTS.SPORT_FOCUS.indexOf(props.getProperty('SPORT_FOCUS') || '') !== -1) ? props.getProperty('SPORT_FOCUS') : 'General fitness',
       equipment: jsonListProp(props, 'EQUIPMENT', DEFAULTS.EQUIPMENT_OPTIONS),
+      dataSources: (() => {
+        const list = jsonListProp(props, 'DATA_SOURCES', DEFAULTS.ACTIVITY_SOURCES);
+        return list.length ? list : ['Strava'];
+      })(),
       preferredRestDays: jsonListProp(props, 'PREFERRED_REST_DAYS', DEFAULTS.WEEKDAYS),
       preferredLongDay: (DEFAULTS.LONG_DAYS.indexOf(props.getProperty('PREFERRED_LONG_DAY') || '') !== -1) ? props.getProperty('PREFERRED_LONG_DAY') : 'Flexible',
       maxSessionMin: Math.min(240, Math.max(20, intProp(props, 'MAX_SESSION_MIN', 90))),

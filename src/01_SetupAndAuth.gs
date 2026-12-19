@@ -120,6 +120,22 @@ function installDailyTrigger() {
   PropertiesService.getScriptProperties().setProperty('TRIGGER_INSTALLED_AT', new Date().toISOString());
 }
 
+/** Installs the 07:00 reminder email trigger (opt-in; sendMorningReminder checks the flag). */
+function installReminderTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'sendMorningReminder') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('sendMorningReminder').timeBased().everyDays(1).atHour(7).create();
+  PropertiesService.getScriptProperties().setProperty('MORNING_REMINDER', 'true');
+}
+
+function removeReminderTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'sendMorningReminder') ScriptApp.deleteTrigger(t);
+  });
+  PropertiesService.getScriptProperties().setProperty('MORNING_REMINDER', 'false');
+}
+
 function triggerInstalled_() {
   return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runDailyCoach');
 }

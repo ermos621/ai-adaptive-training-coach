@@ -318,7 +318,38 @@ const Providers = (() => {
     }
   };
 
-  const REGISTRY = [StravaAdapter, HevyAdapter];
+  // Imported file rows (CSV from any service, including Apple Health exports converted to CSV).
+  const ImportedAdapter = {
+    name: 'Imported',
+    isEnabled: (ctx) => !!ctx.props.getProperty('IMPORTED_ACTIVITIES'),
+    fetchActivities: (startDate, endDate, ctx) => {
+      try {
+        const list = JSON.parse(ctx.props.getProperty('IMPORTED_ACTIVITIES') || '[]');
+        if (!Array.isArray(list)) return [];
+        const tz = Session.getScriptTimeZone();
+        const startStr = DateUtil.format(startDate, tz);
+        const endStr = DateUtil.format(endDate, tz);
+        return list.filter(r => r && r.date >= startStr && r.date <= endStr).map(r => {
+          const startMs = new Date(r.date + 'T12:00:00').getTime();
+          const min = Math.max(1, Math.round(Number(r.min) || 0));
+          const base = {
+            source: 'imported', importedSource: String(r.source || 'Other'),
+            name: String(r.name || 'Imported workout'), type: String(r.sport || 'Workout'),
+            sport: String(r.sport || 'Workout'), startMs: startMs, date: r.date,
+            sec: min * 60, min: min, km: +(Number(r.km) || 0).toFixed(1),
+            avgHR: r.avgHR ? Math.round(Number(r.avgHR)) : null
+          };
+          base.load = LoadStrategies.compute(base, ctx.cfg);
+          return base;
+        });
+      } catch (e) {
+        Logger.log('Imported activity read warning: ' + e.message);
+        return [];
+      }
+    }
+  };
+
+  const REGISTRY = [StravaAdapter, HevyAdapter, ImportedAdapter];
 
   function fetchAllActivities(startDate, endDate, ctx) {
     let all = [];
@@ -328,15 +359,24 @@ const Providers = (() => {
       }
     });
     const hevyTimes = all.filter(a => a.source === 'hevy' && a.startMs).map(a => a.startMs);
-    if (!hevyTimes.length) return all;
-
-    return all.filter(a => {
+    const tz = Session.getScriptTimeZone();
+    const covered = {};
+    all.filter(a => a.source !== 'imported' && a.startMs).forEach(a => {
+      covered[DateUtil.format(new Date(a.startMs), tz) + '|' + Coach.sportFamily(a.sport || a.type)] = true;
+    });
+    let out = hevyTimes.length ? all.filter(a => {
       if (!a.source.startsWith('strava')) return true;
       const isStravaStrength = /WeightTraining/i.test(a.type) || (/Workout/i.test(a.type) && (a.km || 0) === 0);
       if (!isStravaStrength) return true;
       if (!a.startMs) return false;
       return !hevyTimes.some(ht => Math.abs(ht - a.startMs) <= 15 * 60000);
+    }) : all;
+    // Imports only fill gaps: skip an imported row when Strava/Hevy already covers that day+sport.
+    out = out.filter(a => {
+      if (a.source !== 'imported') return true;
+      return !covered[(a.date || DateUtil.format(new Date(a.startMs), tz)) + '|' + Coach.sportFamily(a.sport || a.type)];
     });
+    return out;
   }
 
   /**

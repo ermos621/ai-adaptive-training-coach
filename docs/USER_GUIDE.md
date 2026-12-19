@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.8.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.9.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -97,6 +97,12 @@ The Dashboard **Training load — last 28 days** chart shows daily coach load, t
 
 ### Race execution
 In **Season & Races**, add an optional **target finish time** (e.g. sub-1:50 half) and **race-day plan** (e.g. even splits, gel at 35 min). They appear in your race list and are sent to the planning model to shape taper/race week; the coach never schedules the race itself or promises a finish time.
+
+### Reminders and optional data sources
+- **Morning reminders:** More coach tools → **Turn on morning reminders**. At 07:00 project time on days with sessions you get an email listing today's training. Turn it off the same way. (Email only; no push notifications.)
+- **Data sources:** API Connections → **4. Data sources & import**. Tick the services you use. Garmin, Wahoo, Suunto and COROS usually sync to Strava; Hevy syncs as before.
+- **CSV import:** choose a CSV with `date,sport,name,minutes,km,avg_hr`, pick the source and press **Import activities**. Only rows missing from Strava/Hevy for that day + sport are merged; recent 40 imported rows are kept. Apple Health: export/convert to CSV (e.g. Shortcuts or Health Auto Export) or use an app that forwards to Strava; raw Health XML is not parsed.
+- **Phone app:** the Android APK can be built with your `/exec` URL baked in, so it opens the coach with no link entry. See [`android/README.md`](../android/README.md). iOS requires a Mac-built native app and is not included.
 
 ## 4. Troubleshooting
 - **"This site can't be reached (localhost)" during Strava connect:** expected. Copy the full URL from the address bar and paste it into Step 2 of the UI.

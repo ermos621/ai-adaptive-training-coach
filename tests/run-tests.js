@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.8.0');
+    assert.strictEqual(state.appVersion, '1.9.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -1068,7 +1068,7 @@ function runSuite() {
     assert.strictEqual(deleted.title, 'Easy Run');
 
     const backup = vm.runInContext('uiExportData()', sandbox);
-    assert.strictEqual(backup.appVersion, '1.8.0');
+    assert.strictEqual(backup.appVersion, '1.9.0');
     assert.ok(backup.profile && typeof backup.profile.goals === 'string');
     assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
     assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');
@@ -1088,6 +1088,61 @@ function runSuite() {
     assert.strictEqual(state.races[0].racePlan, 'Even splits; gel at 35 and 70 min');
     const backup = vm.runInContext('uiExportData()', sandbox);
     assert.strictEqual(backup.races[0].targetTime, 'sub-1:50');
+  });
+
+  test('25. morning reminders are opt-in and email today\'s sessions', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore, sentEmails } = env;
+    seedKeys(propsStore);
+    vm.runInContext(`(function () {
+      const now = new Date();
+      const cal = CalendarApp.createCalendar('Training');
+      cal.createEvent('Easy Run', new Date(now.getFullYear(), now.getMonth(), now.getDate(), 7, 0),
+        new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0));
+    })()`, sandbox);
+    const on = vm.runInContext('uiSetReminders(true)', sandbox);
+    assert.ok(/enabled/i.test(on));
+    assert.strictEqual(propsStore.get('MORNING_REMINDER'), 'true');
+    const before = sentEmails.length;
+    vm.runInContext('sendMorningReminder()', sandbox);
+    assert.ok(sentEmails.length > before, 'reminder email should be sent');
+    assert.ok(/Today's training/i.test(sentEmails[sentEmails.length - 1].subject));
+    assert.ok(/Easy Run/.test(sentEmails[sentEmails.length - 1].body));
+    vm.runInContext('uiSetReminders(false)', sandbox);
+    assert.strictEqual(propsStore.get('MORNING_REMINDER'), 'false');
+    const count = sentEmails.length;
+    vm.runInContext('sendMorningReminder()', sandbox);
+    assert.strictEqual(sentEmails.length, count, 'disabled reminder must not send');
+  });
+
+  test('26. data sources save and CSV-imported activities merge as fallback', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    vm.runInContext("uiSaveSources(['Strava', 'Garmin', 'Apple Health', 'Nope'])", sandbox);
+    assert.strictEqual(JSON.parse(propsStore.get('DATA_SOURCES')).join(','), 'Strava,Garmin,Apple Health');
+    const today = vm.runInContext(`DateUtil.format(new Date(), Session.getScriptTimeZone())`, sandbox);
+    const msg = vm.runInContext(`uiImportActivities([{
+      date: '${today}', sport: 'Run', name: 'Imported Run', min: 35, km: 6.2, avgHR: 141
+    }], 'Garmin')`, sandbox);
+    assert.ok(/Imported 1 Garmin/.test(msg));
+    const stored = JSON.parse(propsStore.get('IMPORTED_ACTIVITIES'));
+    assert.strictEqual(stored.length, 1);
+    assert.strictEqual(stored[0].source, 'Garmin');
+    propsStore.delete('STRAVA_REFRESH_TOKEN');
+    const acts = vm.runInContext(`(function () {
+      const now = new Date();
+      return Providers.fetchAllActivities(new Date(now.getTime() - 86400000), new Date(now.getTime() + 86400000),
+        { props: PropertiesService.getScriptProperties(), cfg: Config.get() })
+        .filter(a => a.source === 'imported');
+    })()`, sandbox);
+    assert.strictEqual(acts.length, 1);
+    assert.strictEqual(acts[0].importedSource, 'Garmin');
+    assert.strictEqual(acts[0].km, 6.2);
+    assert.ok(acts[0].load > 0, 'imported activity load should be calculated');
+    const state = vm.runInContext('getDashboardState()', sandbox);
+    assert.strictEqual(state.profile.dataSources.length, 3);
+    assert.strictEqual(state.profile.dataSources[1], 'Garmin');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

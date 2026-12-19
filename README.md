@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.8.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.9.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -44,7 +44,7 @@ After the walkthrough you will have:
 - **Every night at 10 PM** (your time zone): the coach checks what you actually did on Strava, compares it with what was planned, and adjusts the next 7 days. If you stayed on plan, it spends **0 AI tokens** and does nothing.
 - A **last-run panel**, so you can always see that the nightly robot ran (and whether it was stale).
 - **A considered, athlete-first interface:** light and dark themes, a five-stage text-size bar, editorial serif typography and a real trail-running hero photograph. See [Design notes](docs/DESIGN_NOTES.md).
-- **Optional Android launcher APK** (Android 8.0+, any 2018+ phone): install it, paste your `/exec` URL once, and launch the coach from your home screen — see [Android app (APK)](#android-app-apk).
+- **Optional Android launcher APK** (Android 8.0+, any 2018+ phone): build with your `/exec` URL baked in (recommended) or paste it once; launch the coach from your home screen — see [Android app (APK)](#android-app-apk).
 
 > **Important:** this is a **single-user, bring-your-own-project** app. Each person installs their own copy in their own Google account. There is no shared server and nobody else can see your data.
 
@@ -276,7 +276,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.8.0`
+   - **Description:** `v1.9.0`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -409,9 +409,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.8.0 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.9.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.8.0)" |
+| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.9.0)" |
 | 4 | APIs | Dashboard → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
@@ -419,7 +419,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
-| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.8.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.9.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -580,8 +580,9 @@ Short version:
 
 ## Android app (APK)
 
-A small launcher app for your phone. It does **not** re-implement the coach: you paste your private
-web app URL once, and it opens it in **Chrome Custom Tabs** — the real browser engine, so your
+The phone app. It does **not** re-implement the coach: bake your private web app URL in at build
+time (recommended, no link entry) or paste it once, and it opens the coach in **Chrome Custom
+Tabs** — the real browser engine, so your
 Google sign-in keeps working.
 
 > **Why not a normal WebView app?** Google blocks Google sign-in inside embedded WebViews
@@ -610,20 +611,26 @@ Artifacts → `ai-coach-android-debug`**.
 **Option 3 — build it yourself:**
 ```bash
 cd android
-gradle assembleDebug        # JDK 17 + Android SDK platform 34 / build-tools 34.0.0
+gradle assembleDebug        # generic build: paste URL on first run
+# No-link build:
+gradle assembleDebug -PcoachUrl="https://script.google.com/macros/s/YOUR_ID/exec"
 # APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
+Needs JDK 17 + Android SDK platform 34 / build-tools 34.0.0. In CI, set the `COACH_URL`
+repository secret and the Android workflow passes it as `-PcoachUrl`. A baked-URL APK opens the
+coach immediately; the URL is embedded in the APK, so treat it as private and never commit it.
 
 Install steps:
 
 1. Copy the APK to the phone (download link, USB, Drive, email).
 2. Tap it. Android asks to allow installing from this source — allow it, then **Install**.
 3. Open **AI Training Coach**.
-4. Paste your web app URL (`https://script.google.com/macros/s/…/exec`) and tap **Save & open coach**.
+4. **Baked-URL APK:** the coach opens automatically. **Generic APK:** paste your web app URL
+   (`https://script.google.com/macros/s/…/exec`) and tap **Open coach**.
 5. The first time, sign in to the Google account that deployed the coach. The browser remembers it.
 
-Your URL is stored only on the phone (app-private preferences) and can be removed with **Forget
-saved URL**.
+On a generic APK the URL is stored only on the phone (app-private preferences) and can be removed
+with **Forget saved URL**. A baked-URL build always opens its embedded URL.
 
 ### Good to know
 
@@ -716,7 +723,7 @@ docs/                     # user guide, coaching review, update guide, audit
 ### Commands
 
 ```bash
-node tests/run-tests.js        # 24 suites: unit, integration, security, models, timezone
+node tests/run-tests.js        # 26 suites: unit, integration, security, models, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
 node tests/check-ui-theme.js   # light/dark contrast, 5-stage text bar, hero photo, a11y contract
 node tests/check-code-quality.js # syntax, headers/comments, unique GAS globals, guarded endpoints
@@ -740,7 +747,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.8.0"
+clasp deploy --description "v1.9.0"
 ```
 
 Or run the installer non-interactively after the first sign-in:
@@ -761,7 +768,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
 | [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | Visual direction, accessibility research, typography/colour decisions and photo credit |
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | Where to edit prompts/models/endpoints, quality rules and safe manual-edit checklist |
-| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.8.0) |
+| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.9.0) |
 | [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |

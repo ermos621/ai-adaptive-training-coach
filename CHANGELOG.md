@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-19
+Phase 3: opt-in morning reminders, optional data sources + CSV import, baked-URL Android build.
+
+### Added
+- **Morning reminder email** (More coach tools): opt-in 07:00 trigger emails today's calendar
+  sessions (uses `sendMorningReminder` and `MORNING_REMINDER`). Toggle via `uiSetReminders`;
+  no email when the reminder is off or the day has no events.
+- **Optional data sources** in API Connections: Strava, Garmin, Wahoo, Suunto, COROS, Apple Health,
+  Hevy, Other. Saved with `uiSaveSources`; activities still arrive via Strava/Hevy or import.
+- **CSV activity import** (`uiImportActivities` + API Connections file picker): columns
+  `date,sport,name,minutes,km,avg_hr`; last 40 rows kept; imported rows merge into provider data
+  only as fallback when Strava/Hevy does not already cover that day + sport; load is computed.
+  Apple Health raw XML is not parsed — export/convert to CSV or route through Strava.
+- **Android baked-URL build:** Gradle property `coachUrl` (or GitHub `COACH_URL` secret) embeds
+  the deployment URL via `BuildConfig.COACH_URL`; the app opens it automatically with no link
+  entry. Generic builds still show the URL field. VersionCode 2 / versionName 1.1.0.
+
+### Changed
+- `DATA_SOURCES` and `IMPORTED_ACTIVITIES` added to profile/export; provider `ImportedAdapter`
+  and fallback dedupe. Docs/CHANGELOG/UPDATE/USER_GUIDE/DEVELOPER_GUIDE/android README updated.
+- Version 1.9.0; 26 test suites (reminders + CSV import/merge).
+
 ## [1.8.0] - 2026-12-19
 Phase 2: plan editing, trends, race execution fields and data backup.
 

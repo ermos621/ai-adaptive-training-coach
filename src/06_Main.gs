@@ -210,3 +210,39 @@ function runDailyCoach() {
     lock.releaseLock();
   }
 }
+
+/**
+ * 07:00 opt-in reminder: emails today's planned sessions from the Training calendar.
+ * Does nothing unless MORNING_REMINDER is true (set by uiSetReminders(true)).
+ */
+function sendMorningReminder() {
+  const props = PropertiesService.getScriptProperties();
+  if ((props.getProperty('MORNING_REMINDER') || 'false').toLowerCase() !== 'true') return;
+  let email = '';
+  try { email = Session.getEffectiveUser().getEmail() || Session.getActiveUser().getEmail(); } catch (_) {}
+  if (!email) return;
+  try {
+    const tz = Session.getScriptTimeZone();
+    const today = DateUtil.format(new Date(), tz);
+    const [y, m, d] = today.split('-').map(Number);
+    const cal = ensureTrainingCalendar_();
+    const events = Coach.parseEvents(cal.getEvents(
+      new Date(y, m - 1, d, 0, 0, 0),
+      new Date(y, m - 1, d, 23, 59, 59)
+    ), tz);
+    if (!events.length) return;
+    const lines = events.map(e => {
+      const body = (e.desc || '').split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 500);
+      return `- ${e.title}${e.meta && e.meta.isRest ? ' (rest day)' : ''}${body ? '\n  ' + body.replace(/\n/g, '\n  ') : ''}`;
+    }).join('\n');
+    MailApp.sendEmail(email, `[AI Coach] Today's training (${today})`, [
+      `AI Adaptive Training Coach v${APP_VERSION}`,
+      `Today (${today}):`,
+      lines,
+      '',
+      'Open your coach for the full plan. Reply not monitored.'
+    ].join('\n'));
+  } catch (e) {
+    Logger.log('Morning reminder warning: ' + e.message);
+  }
+}

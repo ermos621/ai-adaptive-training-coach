@@ -32,12 +32,21 @@ Google session, and keeps the app tiny.
    ```
    Needs JDK 17 + Android SDK (platform 34, build-tools 34.0.0).
 
+   **No-link build (recommended):** bake your deployment URL into the APK at build time:
+   ```bash
+   gradle assembleDebug -PcoachUrl="https://script.google.com/macros/s/YOUR_ID/exec"
+   ```
+   The app then opens your coach automatically on launch — no URL entry on the phone.
+   For CI, add a `COACH_URL` repository secret; the Android workflow passes it as
+   `-PcoachUrl`. The URL is embedded in the APK (treat the APK as private); never commit it.
+   A generic build without the property keeps the manual URL field.
+
 ## Install on the phone
 
 1. Copy the APK to the phone (download link, USB, Drive, email).
 2. Open it. Android asks to allow installing from this source — allow it, then **Install**.
-3. Open **AI Training Coach**, paste your web app URL (`https://script.google.com/macros/s/…/exec`),
-   tap **Save & open coach**.
+3. **Baked-URL build:** open the app; it goes straight to your coach. **Generic build:** paste your
+   web app URL (`https://script.google.com/macros/s/…/exec`) and tap **Open coach**.
 4. The first time, sign in to the Google account that deployed the coach. Afterwards the session is
    remembered by the browser.
 
