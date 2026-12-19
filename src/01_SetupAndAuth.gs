@@ -140,6 +140,10 @@ function triggerInstalled_() {
   return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runDailyCoach');
 }
 
+function reminderTriggerInstalled_() {
+  return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendMorningReminder');
+}
+
 function setupInitialPlan() {
   const props = PropertiesService.getScriptProperties();
   const cfg = Config.get();

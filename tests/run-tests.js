@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.9.0');
+    assert.strictEqual(state.appVersion, '1.9.1');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -929,7 +929,7 @@ function runSuite() {
     assertNoDateObjects(res);
 
     propsStore.delete('STRAVA_REFRESH_TOKEN');
-    assert.throws(() => vm.runInContext('uiGetRecentActivities(true)', sandbox), /Connect Strava first/);
+    assert.throws(() => vm.runInContext('uiGetRecentActivities(true)', sandbox), /Connect Strava/);
   });
 
   test('21. trainingDaysPerWeek (1-7) is saved and drives plan frequency/effort', () => {
@@ -1026,6 +1026,9 @@ function runSuite() {
 
     const sickTriggers = vm.runInContext(`Coach.evaluateGatekeeper([], [], { acwr: 1 }, new Date(), { phase: 'BUILD' }, { checkin: { sick: true } })`, sandbox);
     assert.ok(sickTriggers.some(t => /Illness flagged in daily check-in/.test(t)), 'sick check-in must trigger rest');
+    const injuryTriggers = vm.runInContext(`Coach.evaluateGatekeeper([], [], { acwr: 1 }, new Date(), { phase: 'BUILD' }, { checkin: { injured: true, pain: 7 } })`, sandbox);
+    assert.ok(injuryTriggers.some(t => /Injury\/pain flagged/.test(t)), 'injured check-in must trigger protection');
+    assert.ok(injuryTriggers.some(t => /Pain 7\/10/.test(t)), 'high pain must trigger protection');
     assert.throws(() => vm.runInContext(`uiSaveProfile({
       calendarName: 'Training', goals: '', schedulePrefs: '', trainingDays: 4, age: '5',
       maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'auto'
@@ -1068,7 +1071,7 @@ function runSuite() {
     assert.strictEqual(deleted.title, 'Easy Run');
 
     const backup = vm.runInContext('uiExportData()', sandbox);
-    assert.strictEqual(backup.appVersion, '1.9.0');
+    assert.strictEqual(backup.appVersion, '1.9.1');
     assert.ok(backup.profile && typeof backup.profile.goals === 'string');
     assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
     assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');
@@ -1143,6 +1146,78 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', sandbox);
     assert.strictEqual(state.profile.dataSources.length, 3);
     assert.strictEqual(state.profile.dataSources[1], 'Garmin');
+  });
+
+  test('27. long session descriptions are preserved and previewed cleanly', () => {
+    const env = createMockEnv();
+    const { sandbox } = env;
+    vm.runInContext(`(function () {
+      const cal = CalendarApp.createCalendar('Training');
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 7, 0);
+      const desc = 'Warm-up: 10 min easy. Main Set: ' +
+        Array(60).fill('steady aerobic running').join(' ') + ' Cooldown: 5 min.';
+      const ev = cal.createEvent('Long Session', start, new Date(start.getTime() + 3600000));
+      ev.setDescription(desc);
+    })()`, sandbox);
+    const state = vm.runInContext('getDashboardState()', sandbox);
+    const ev = state.upcoming7Days[0];
+    assert.strictEqual(ev.truncated, true);
+    assert.ok(ev.description.length > 300, 'full description should be returned');
+    assert.ok(/Cooldown: 5 min\./.test(ev.description));
+    assert.ok(/…$/.test(ev.preview), 'preview should end with an ellipsis');
+    assert.ok(ev.preview.length <= 262, 'preview should be bounded');
+    assert.ok(ev.preview.startsWith('Warm-up: 10 min easy.'), 'preview should keep the start');
+    assert.ok(['steady', 'aerobic', 'running'].includes(ev.preview.replace(/…$/, '').trim().split(/\s+/).pop()), 'preview must end on a whole word');
+    assertNoDateObjects(state);
+  });
+
+  test('28. CSV-only users can check recent activities and export imports', () => {
+    const env = createMockEnv();
+    const { sandbox } = env;
+    const today = vm.runInContext(`DateUtil.format(new Date(), Session.getScriptTimeZone())`, sandbox);
+    vm.runInContext(`uiImportActivities([{
+      date: '${today}', sport: 'Run', name: 'Imported Run', min: 30, km: 5, avgHR: 140
+    }], 'Apple Health')`, sandbox);
+    const data = vm.runInContext('uiGetRecentActivities(true)', sandbox);
+    assert.strictEqual(data.count, 1);
+    assert.strictEqual(data.activities[0].source, 'Apple Health');
+    const backup = vm.runInContext('uiExportData()', sandbox);
+    assert.ok(Array.isArray(backup.importedActivities) && backup.importedActivities.length === 1);
+  });
+
+  test('29. imported rows fill only gaps and keep at most 40', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    const iso = new Date().toISOString();
+    env.setFetchRouter((url) => {
+      if (url.includes('strava.com/oauth/token')) return { status: 200, body: { access_token: 'acc_123', expires_in: 21600 } };
+      if (url.includes('/athlete/activities')) {
+        return { status: 200, body: [{ id: 1, name: 'Strava Run', sport_type: 'Run', start_date: iso, moving_time: 1800, elapsed_time: 1800, distance: 5000 }] };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    const today = vm.runInContext(`DateUtil.format(new Date(), Session.getScriptTimeZone())`, sandbox);
+    vm.runInContext(`uiImportActivities([
+      { date: '${today}', sport: 'Run', name: 'Imported Run', min: 30, km: 5 },
+      { date: '${today}', sport: 'Ride', name: 'Imported Ride', min: 60, km: 20 }
+    ], 'Garmin')`, sandbox);
+    const acts = vm.runInContext(`(function () {
+      const now = new Date();
+      return Providers.fetchAllActivities(new Date(now.getTime() - 86400000), new Date(now.getTime() + 86400000),
+        { props: PropertiesService.getScriptProperties(), cfg: Config.get() })
+        .map(a => ({ source: a.source, importedSource: a.importedSource || '', name: a.name }));
+    })()`, sandbox);
+    assert.ok(acts.some(a => a.name === 'Strava Run'));
+    assert.ok(acts.some(a => a.name === 'Imported Ride'), 'uncovered Ride import should be included');
+    assert.strictEqual(acts.some(a => a.name === 'Imported Run'), false, 'covered Run import should be dropped');
+
+    const many = [];
+    for (let i = 1; i <= 45; i++) many.push({ date: today, sport: 'Swim', name: 'Swim ' + i, min: i, km: 1, avgHR: 130 });
+    vm.runInContext(`uiImportActivities(${JSON.stringify(many)}, 'COROS')`, sandbox);
+    const stored = JSON.parse(propsStore.get('IMPORTED_ACTIVITIES'));
+    assert.strictEqual(stored.length, 40, 'imports should be capped at the most recent 40 rows');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

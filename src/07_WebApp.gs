@@ -73,6 +73,25 @@ function cleanText_(value, maxLen, label) {
   return s;
 }
 
+/**
+ * Creates a clean dashboard preview without cutting words in half.
+ * Prefers a sentence boundary, then a word boundary, and appends an ellipsis.
+ */
+function previewText_(text, maxLen) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  const max = maxLen || 260;
+  if (clean.length <= max) return { preview: clean, truncated: false };
+  let cut = clean.slice(0, max);
+  const sentenceEnd = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  if (sentenceEnd > max * 0.55) {
+    cut = cut.slice(0, sentenceEnd + 1);
+  } else {
+    const space = cut.lastIndexOf(' ');
+    if (space > max * 0.6) cut = cut.slice(0, space);
+  }
+  return { preview: cut.trim() + '…', truncated: true };
+}
+
 function validSecret_(value, label, minLen) {
   const s = String(value === undefined || value === null ? '' : value).trim();
   if (!s) return '';
@@ -112,16 +131,22 @@ function getDashboardState() {
     const [ey, em, ed] = endStr.split('-').map(Number);
     const end = new Date(ey, em - 1, ed, 0, 0, 0);
 
-    upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
-      id: e.id,
-      date: e.date,
-      title: e.title,
-      tier: e.meta ? e.meta.tier : 'UNKNOWN',
-      intensity: e.meta ? e.meta.intensity : 'UNKNOWN',
-      locked: !!(e.meta && e.meta.locked),
-      managed: !!(e.meta && e.meta.managed) || !!e.hasAppMeta,
-      preview: e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim().slice(0, 140)
-    }));
+    upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => {
+      const body = e.desc.split(Config.DEFAULTS.META_DELIMITER)[0].trim();
+      const pv = previewText_(body, 260);
+      return {
+        id: e.id,
+        date: e.date,
+        title: e.title,
+        tier: e.meta ? e.meta.tier : 'UNKNOWN',
+        intensity: e.meta ? e.meta.intensity : 'UNKNOWN',
+        locked: !!(e.meta && e.meta.locked),
+        managed: !!(e.meta && e.meta.managed) || !!e.hasAppMeta,
+        preview: pv.preview,
+        description: body,
+        truncated: pv.truncated
+      };
+    });
   } catch (e) {
     Logger.log('Calendar load warning: ' + e.message);
   }
@@ -151,7 +176,7 @@ function getDashboardState() {
     calendarName: cal ? cal.getName() : cfg.calendarName,
     triggerActive: triggerActive,
     triggerInstalledAt: props.getProperty('TRIGGER_INSTALLED_AT') || null,
-    reminderActive: (props.getProperty('MORNING_REMINDER') || 'false').toLowerCase() === 'true',
+    reminderActive: (props.getProperty('MORNING_REMINDER') || 'false').toLowerCase() === 'true' && reminderTriggerInstalled_(),
     lastRun: lastRunFromProps_(props),
     setupComplete: secretsSet.gemini && secretsSet.stravaClient && secretsSet.stravaConnected && triggerActive,
     secretsSet: secretsSet,
@@ -355,8 +380,8 @@ function uiGetRecentActivities(refresh) {
   Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();
   const cfg = Config.get();
-  if (!props.getProperty('STRAVA_REFRESH_TOKEN')) {
-    throw new Error('Connect Strava first, then check your data.');
+  if (!props.getProperty('STRAVA_REFRESH_TOKEN') && !props.getProperty('IMPORTED_ACTIVITIES') && !props.getProperty('HEVY_API_KEY')) {
+    throw new Error('Connect Strava/Hevy or import activities first, then check your data.');
   }
   const cache = CacheService.getScriptCache();
   const cacheKey = 'RECENT_ACTIVITIES_V1';
@@ -703,8 +728,11 @@ function uiSaveRaces(races, syncCalendar, removedRace) {
       if (!existing.some(ev => ev.getTitle().includes(r.name) || /\[RACE\]/i.test(ev.getTitle()))) {
         const start = new Date(y, m - 1, d, 8, 0, 0);
         const meta = { isRest: false, sport: 'Run', tier: 'KEY', intensity: 'HARD', locked: true, managed: true };
+        const raceDesc = `Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}` +
+          (r.targetTime ? `\nTarget: ${r.targetTime}` : '') +
+          (r.racePlan ? `\nPlan: ${r.racePlan}` : '');
         const calEv = cal.createEvent(`[RACE] ${r.name}`, start, new Date(start.getTime() + 7200000), {
-          description: `Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}`
+          description: raceDesc
         });
         if (typeof calEv.setTag === 'function') calEv.setTag(Config.DEFAULTS.META_TAG_KEY, JSON.stringify(meta));
         else calEv.setDescription(`Priority ${r.priority} (${r.type})\nGoal: ${r.goal || 'Finish strong'}\n\n${Config.DEFAULTS.META_DELIMITER}\n${JSON.stringify(meta)}`);

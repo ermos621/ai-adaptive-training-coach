@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.9.0**);
+automatic update. These steps move an existing install to the current release (**v1.9.1**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.9.0`
+   - version shows `v1.9.1`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,20 +65,18 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.9.0 specifically
+## Upgrading to v1.9.1 specifically
 
 - **No data migration.** Re-run the installer or copy `src/` as usual.
-- **Morning reminder email:** More coach tools → **Turn on morning reminders**. Sends today's
-  calendar sessions at 07:00 project time; no email if off or no sessions. Toggle off to remove.
-- **Data sources + CSV import (optional):** API Connections → **4. Data sources & import**.
-  Tick Garmin/Wahoo/Suunto/COROS/Apple Health/Hevy/Other. Garmin/Wahoo/Suunto/COROS normally
-  reach the coach through Strava; Apple Health raw XML is not parsed — export/convert to CSV or
-  route through Strava. CSV columns: `date,sport,name,minutes,km,avg_hr`; last 40 rows kept and
-  imports fill only gaps not already covered by Strava/Hevy for that day + sport.
-- **Android no-link build:** build with `-PcoachUrl="…/exec"` or set the `COACH_URL` GitHub
-  secret; the APK opens your coach automatically. The prebuilt generic APK still accepts a URL.
-- **Previously in v1.8.0/v1.7.0:** plan Move/Lock/Delete, 28-day load chart, race target
-  time/plan, Download backup, daily check-in/feedback and optional profile details.
+- **Description fix:** Dashboard session cards now show a clean preview plus **Show full session**
+  (and **Show less**). Full workout/nutrition text is no longer cut mid-word.
+- **Safety fix:** injured or high-pain check-ins block HARD sessions in the validator.
+- **CSV/import fixes:** quoted commas, Excel BOMs and semicolon/tab files parse; CSV-only users
+  can use Check Strava data.
+- **Other included from v1.9.0/v1.8.0/v1.7.0:** reminders, data sources/CSV import, Android
+  baked-URL build, plan editing, trends, race target/plan, backup, check-ins/feedback, optional
+  profile details.
+- See [`QA_REPORT.md`](QA_REPORT.md) for the scenario matrix and fixed bugs.
 
 ---
 
@@ -86,10 +84,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.9.0
+git checkout v1.9.1
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.9.0"
-clasp deploy --description "v1.9.0"
+clasp version "v1.9.1"
+clasp deploy --description "v1.9.1"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -98,7 +96,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.9.0`.
+- Dashboard footer shows `v1.9.1`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

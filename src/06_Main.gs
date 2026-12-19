@@ -187,8 +187,8 @@ function runDailyCoach() {
     const aiResult = AIRouter.adjustPlan(aiPayload, props.getProperty('GEMINI_API_KEY'), cfg, { deadline });
 
     // Illness: no HARD work for the next few days, regardless of what the model proposes.
-    const illnessFlagged = triggers.some(t => /\[SICK\]|Illness flagged/i.test(t));
-    const blockHardUntil = illnessFlagged ? DateUtil.shift(evalDateStr, Config.DEFAULTS.ILLNESS_BLOCK_DAYS) : null;
+    const hardBlocked = triggers.some(t => /\[SICK\]|Illness flagged|Injury\/pain flagged|Pain (?:[6-9]|10)\/10/i.test(t));
+    const blockHardUntil = hardBlocked ? DateUtil.shift(evalDateStr, Config.DEFAULTS.ILLNESS_BLOCK_DAYS) : null;
 
     const safePatches = Coach.validatePatches(aiResult.patches, upcoming, horizonStartStr, horizonLastDayStr, {
       seasonCtx: seasonCtx,

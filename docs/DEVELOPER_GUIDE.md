@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 26 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 29 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings

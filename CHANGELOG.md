@@ -3,6 +3,31 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.9.1] - 2026-12-19
+QA/bugfix release after the feature phases. Full scenario matrix: [`docs/QA_REPORT.md`](docs/QA_REPORT.md).
+
+### Fixed
+- **Dashboard text no longer cuts off mid-word.** Session previews now stop at a clean
+  sentence/word boundary (260 chars) and every card has **Show full session / Show less** with the
+  complete description, bullet formatting and safe wrapping. Previously descriptions were sliced
+  at 140 characters, losing nutrition/main-set details.
+- **Injured / high-pain check-ins now hard-block HARD sessions.** The `blockHardUntil` check
+  includes injury and pain ≥6, not only `[SICK]`; the AI validator therefore rejects HARD patches.
+- **CSV-only users can use Check Strava data.** The recent-activities endpoint no longer requires
+  a Strava refresh token when imported/Hevy data exists.
+- **Reminder status checks the actual trigger**; a missing trigger no longer shows "on".
+- **CSV parser** handles quoted commas, doubled quotes, comma/semicolon/tab separators and Excel
+  BOMs; future/invalid rows are skipped and the latest 40 stored rows are kept.
+- **Race target time/plan** now also appear in the race calendar description and the adjustment
+  prompt.
+- **Prompt-injection**: activity, check-in, feedback and injury notes are all marked as untrusted
+  data in both planning prompts.
+
+### Verified
+- 29 test suites; headless-browser checks for long-description toggle, quoted CSV parsing,
+  profile/model flows, tab/theme/text-size behavior; code-quality, theme, docs, installers and
+  secret scan pass.
+
 ## [1.9.0] - 2026-12-19
 Phase 3: opt-in morning reminders, optional data sources + CSV import, baked-URL Android build.
 

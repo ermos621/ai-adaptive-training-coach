@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.9.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.9.1)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -89,6 +89,8 @@ In **Athlete Profile & AI → Optional: body, equipment & availability**, all fi
 
 ### Editing one workout + trends
 Each coach-managed event in **Your next 7 days** has **Move**, **Lock/Unlock** and **Delete**:
+- Long descriptions show a clean preview with **Show full session** to reveal the complete
+  workout (including nutrition) and **Show less** to collapse it.
 - **Lock** tells the nightly AI not to change that session; locked sessions cannot be moved/deleted.
 - **Move** asks for a new date (YYYY-MM-DD), keeps time/duration, needs an empty day and is blocked in the 3-day race window.
 - **Delete** removes one coach session; personal events and `[RACE]` events are rejected.

@@ -350,7 +350,8 @@
     .event-body { min-width: 0; }
     .event-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 5px; }
     .event-title { font-family: var(--font-serif); font-size: 1.42rem; font-weight: 600; line-height: 1.15; }
-    .event-preview { margin-top: 5px; color: var(--muted); font-size: 0.9rem; }
+    .event-preview { margin-top: 5px; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+    .event-preview.full { white-space: pre-line; }
     .event-item.hard { border-left: 2px solid var(--danger-border); }
     .event-item.recovery { border-left: 2px solid var(--ok-border); }
 
@@ -1161,13 +1162,37 @@
             (e.locked ? '' : '<button type="button" class="btn btn-danger btn-small js-action" onclick="deleteSession(' + idx + ', this)">Delete</button>') +
             '</div>'
           : '';
+        const fullBtn = e.truncated
+          ? '<button type="button" class="btn btn-secondary btn-small js-action" id="descBtn' + idx + '" ' +
+            'aria-expanded="false" aria-controls="desc' + idx + '" onclick="toggleDescription(' + idx + ', this)">Show full session</button>'
+          : '';
         return '<article class="event-item ' + cls + '">' +
           '<div class="event-date">' + escapeHtml(friendlyDate(e.date)) + '</div>' +
           '<div class="event-body"><div class="event-top"><span class="pill">' + tag + '</span>' +
           (e.locked ? '<span class="pill">Locked</span>' : '') + '</div>' +
           '<div class="event-title">' + escapeHtml(e.title) + '</div>' +
-          '<div class="event-preview">' + escapeHtml(e.preview) + '</div>' + actions + '</div></article>';
+          '<div class="event-preview" id="desc' + idx + '">' + escapeHtml(e.preview) + '</div>' +
+          (fullBtn ? '<div class="btn-row" style="margin-top:8px">' + fullBtn + '</div>' : '') +
+          actions + '</div></article>';
       }).join('');
+    }
+
+    function toggleDescription(idx, btn) {
+      const ev = STATE && STATE.upcoming7Days ? STATE.upcoming7Days[idx] : null;
+      const el = document.getElementById('desc' + idx);
+      if (!ev || !el) return;
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      if (open) {
+        el.textContent = ev.preview || '';
+        el.classList.remove('full');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.textContent = 'Show full session';
+      } else {
+        el.textContent = ev.description || ev.preview || '';
+        el.classList.add('full');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.textContent = 'Show less';
+      }
     }
 
     function moveSession(idx) {
@@ -1313,9 +1338,25 @@
     }
 
     function parseCsvActivities(text) {
-      const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+      const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
       if (!lines.length) return [];
-      const split = line => line.split(/[,;\t]/).map(c => c.trim().replace(/^"|"$/g, ''));
+      const split = line => {
+        const out = [];
+        let cur = '', quoted = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (quoted && line[i + 1] === '"') { cur += '"'; i++; }
+            else quoted = !quoted;
+          } else if (!quoted && (ch === ',' || ch === ';' || ch === '\t')) {
+            out.push(cur.trim()); cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
       const header = split(lines[0]).map(x => x.toLowerCase());
       let start = 0;
       const idx = { date: 0, sport: 1, name: 2, minutes: 3, km: 4, avg_hr: 5 };
