@@ -10,6 +10,11 @@ on:
     paths:
       - 'android/**'
   workflow_dispatch:
+    inputs:
+      coach_url:
+        description: "Optional deployment /exec URL to bake into this APK (no link entry). Leave empty for generic build."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -47,7 +52,7 @@ jobs:
       - name: Build debug APK
         working-directory: android
         env:
-          COACH_URL: ${{ secrets.COACH_URL }}
+          COACH_URL: ${{ inputs.coach_url || secrets.COACH_URL }}
         run: |
           if [ -n "$COACH_URL" ]; then
             gradle assembleDebug --no-daemon --stacktrace -PcoachUrl="$COACH_URL"

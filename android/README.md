@@ -37,8 +37,9 @@ Google session, and keeps the app tiny.
    gradle assembleDebug -PcoachUrl="https://script.google.com/macros/s/YOUR_ID/exec"
    ```
    The app then opens your coach automatically on launch — no URL entry on the phone.
-   For CI, add a `COACH_URL` repository secret; the Android workflow passes it as
-   `-PcoachUrl`. The URL is embedded in the APK (treat the APK as private); never commit it.
+   For CI, add a `COACH_URL` repository secret, or run **Actions → Android APK → Run workflow**
+   with the optional `coach_url` input; the workflow passes it as `-PcoachUrl`. The URL is
+   embedded in the APK (treat the APK as private); never commit it.
    A generic build without the property keeps the manual URL field.
 
 ## Install on the phone
