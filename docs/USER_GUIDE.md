@@ -30,7 +30,7 @@ Instead of sending your whole workout history to an AI every day, this app split
 6. **Connect & launch (inside the web UI):**
    - **API Connections:** save keys → **Open Strava authorisation** → authorise → copy the entire `http://localhost/exchange_token?...` URL from the address bar (ignoring the "site can't be reached" screen) → paste → **Connect Strava**.
    - **Season & Races** *(optional)*: add goal races to enable Base → Specificity → Taper → Post-Race Recovery phases.
-   - **Dashboard:** **Check my setup** → **Create a 14-day plan** → **Turn on nightly updates**.
+   - **Dashboard:** **More coach tools** → **Check my setup** → **Create a 14-day plan** → **Turn on nightly updates**.
 7. **Confirm it is live:** the dashboard shows `Nightly updates: On` and a **Last coach update** panel. After the first nightly run it shows the status and time (for example "On track (0 tokens)").
 
 ## 3. Daily Power Tips
@@ -52,7 +52,7 @@ In **Athlete Profile & AI**, write a few rough words in **Your training goals** 
 - **Goals:** main goal, target event/distance/date, current context, priorities, constraints, success measure.
 - **Schedule:** available days and times, long-session day, rest days, fixed commitments, session duration limit, double-session preference.
 
-It only expands what you wrote (it is instructed not to invent injuries, races or availability), the result is placed in the textarea for you to review, and nothing is saved until you press **Save my profile**. Each field is capped at 500 characters.
+It only expands what you wrote (it is instructed not to invent injuries, races or availability), the result is placed in the textarea for you to review, and nothing is saved until you press **Save changes** in the sticky bar. Each field is capped at 500 characters.
 
 ### Choosing training days per week
 In **Athlete Profile & AI**, choose **Training days per week** from 1 to 7 and save. The next plan uses exactly that many active days per 7 (the remaining days are rest/recovery), and effort/volume is matched to your goal:
@@ -84,7 +84,7 @@ The exact bpm/watt ranges are shown in the profile tab and passed to the coach, 
 - **Season & Races:** **Add a race or event** is collapsed until needed.
 
 ### Daily check-in and session feedback
-On the Dashboard, **Daily check-in** takes about 20 seconds and is optional:
+On the Dashboard, press **Check in today** in the **Today** card (or open the **Daily check-in & session feedback** accordion). The form takes about 20 seconds and is optional:
 - Sleep, resting HR, energy, soreness, stress, pain (0–10), sick/injured/travelling flags and a note.
 - Saved once per date (last 30 days). The nightly gatekeeper uses it: sick/injured or high pain blocks HARD sessions; low energy/soreness and travel prompt a lighter or equipment-free adjustment; it is also sent to the AI.
 

@@ -48,6 +48,16 @@ After the walkthrough you will have:
 
 > **Important:** this is a **single-user, bring-your-own-project** app. Each person installs their own copy in their own Google account. There is no shared server and nobody else can see your data.
 
+### Screenshots (v1.10.0)
+
+Representative screenshots of the current UI using sample data:
+
+<img src="docs/screenshots/dashboard-light-mobile.png" alt="Dashboard: Today card, collapsed check-in, next 7 days and collapsed insights" width="360">
+<img src="docs/screenshots/profile-light-desktop.png" alt="Athlete Profile & AI: Training basics open with AI model, optional body details, zones and sticky Save changes bar" width="720">
+<img src="docs/screenshots/api-connections-dark-mobile.png" alt="API Connections: collapsible Check Strava data and Data sources and import sections" width="360">
+
+The docs now use the labels shown in the current UI (`Save changes`, `More coach tools`, `Today → Check in today`).
+
 ---
 
 ## 2. Before you start
@@ -372,10 +382,10 @@ This is a one-time, three-part dance. Read all three parts before starting.
    - **Max HR (bpm)**, **Resting HR (bpm)**, **Cycling FTP (Watts, optional)**
    - **AI model:** leave on **Auto** — it picks the best model for your detected access tier (free: newest Flash; paid: premium model with Flash fallback) and shows the detected tier underneath. Press **Load available models** to fetch every chat model your Gemini API key can use, then choose manually if you prefer.
    - Keep **Auto-fallback** ticked, and tick **Email me a short summary** if you want digests
-   - Click **Save my profile**
+   - Click **Save changes** (sticky bar at the bottom of the Profile tab)
 3. **Optional:** open **Season & Races** and add a goal race (A or B priority). Races lock `[RACE]` days and switch the coach into Base → Specificity → Taper → Post-Race phases.
-   **Daily check-in:** on the Dashboard, save sleep/energy/soreness/pain and sick/injured/travel flags. Under it, log session feedback (RPE, feel, missed reason). The next plan update uses them.
-4. Back on **Dashboard**, click **Check my setup**. Expect a green toast listing your active Gemini models.
+   **Daily check-in:** on the Dashboard, press **Check in today** in the **Today** card; the check-in form opens with sleep/energy/soreness/pain and sick/injured/travel flags. Under it, log session feedback (RPE, feel, missed reason). The next plan update uses them.
+4. Back on **Dashboard**, open **More coach tools** → **Check my setup**. Expect a green toast listing your active Gemini models.
 5. Click **Create a 14-day plan**. The first run may take **30–90 seconds** while it creates/uses your `Training` calendar and asks Gemini for a plan.
 6. Open <https://calendar.google.com>, enable the **Training** calendar in the left sidebar, and check that workouts now exist with details like warm-up / main set / cooldown.
 
@@ -413,15 +423,15 @@ Work through this once. If all boxes pass, you are done.
 |---|---|---|---|
 | 1 | Version | Dashboard footer | `v1.10.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.10.0)" |
-| 4 | APIs | Dashboard → **Check my setup** | Green toast listing Gemini models |
+| 3 | Self-tests | Dashboard → **More coach tools** → **Run self-tests** | "All built-in unit self-tests passed (v1.10.0)" |
+| 4 | APIs | Dashboard → **More coach tools** → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
 | 7 | Nightly updates badge | Toolbar | `Nightly updates: On` |
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
-| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.10.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **More coach tools** → **Show diagnostics** | `v1.10.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -431,7 +441,7 @@ Work through this once. If all boxes pass, you are done.
 You normally do **nothing** — just train and let Strava sync.
 
 - **See the plan:** open the `Training` calendar (phone or desktop), or your bookmarked web app.
-- **Change goals or schedule:** **Athlete Profile & AI** → edit → **Save my profile**.
+- **Change goals or schedule:** **Athlete Profile & AI** → **Training basics** → edit → **Save changes**.
 - **Add a race:** **Season & Races** → add → it locks a `[RACE]` day.
 - **Tell the coach you feel rough:** put `[TIRED]`, `[SORE]` or `[SICK]` in today's event title/description before 10 PM; the coach dials intensity back.
 - **Protect a session:** put `[LOCKED]` (or `[RACE]`) in the title so the coach never moves or deletes it.
@@ -512,7 +522,7 @@ You normally do **nothing** — just train and let Strava sync.
 
 ### Still stuck?
 
-1. Dashboard → **Show diagnostics** → copy the line it shows.
+1. Dashboard → **More coach tools** → **Show diagnostics** → copy the line it shows.
 2. Open <https://script.google.com/home> → your project → **Executions** (left sidebar) → click the failed run → read the error.
 3. Open an issue with: version, the Diagnostics line, what you clicked, and the error text. **Never paste API keys or tokens** into an issue.
 
@@ -566,7 +576,7 @@ Short version:
 1. Download the new release's `src/` folder.
 2. Replace **all** app files (never a partial copy). Keep your Script Properties — they survive.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy** (keeps your URL).
-4. Open the app → **Run self-tests** → **Check my setup** → **Show diagnostics** (should show the new version).
+4. Open the app → **More coach tools** → **Run self-tests** → **Check my setup** → **Show diagnostics** (should show the new version).
 
 ---
 
