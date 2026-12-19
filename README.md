@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.7.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.8.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -276,7 +276,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.7.0`
+   - **Description:** `v1.8.0`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -379,6 +379,10 @@ This is a one-time, three-part dance. Read all three parts before starting.
 5. Click **Create a 14-day plan**. The first run may take **30–90 seconds** while it creates/uses your `Training` calendar and asks Gemini for a plan.
 6. Open <https://calendar.google.com>, enable the **Training** calendar in the left sidebar, and check that workouts now exist with details like warm-up / main set / cooldown.
 
+On the Dashboard you can also **Move / Lock / Delete** any coach-managed session, view the
+**28-day load chart**, log a daily check-in/feedback, and **Download backup** (JSON) under More
+coach tools. Add target finish time + race-day plan in **Season & Races** for race execution.
+
 > The coach skips any day that already has events, so it will never overwrite a day you have already filled.
 
 ---
@@ -405,9 +409,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.7.0 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.8.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.7.0)" |
+| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.8.0)" |
 | 4 | APIs | Dashboard → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
@@ -415,7 +419,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
-| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.7.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.8.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -712,7 +716,7 @@ docs/                     # user guide, coaching review, update guide, audit
 ### Commands
 
 ```bash
-node tests/run-tests.js        # 22 suites: unit, integration, security, models, timezone
+node tests/run-tests.js        # 24 suites: unit, integration, security, models, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
 node tests/check-ui-theme.js   # light/dark contrast, 5-stage text bar, hero photo, a11y contract
 node tests/check-code-quality.js # syntax, headers/comments, unique GAS globals, guarded endpoints
@@ -736,7 +740,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.7.0"
+clasp deploy --description "v1.8.0"
 ```
 
 Or run the installer non-interactively after the first sign-in:
@@ -757,7 +761,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
 | [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | Visual direction, accessibility research, typography/colour decisions and photo credit |
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | Where to edit prompts/models/endpoints, quality rules and safe manual-edit checklist |
-| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.7.0) |
+| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.8.0) |
 | [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |

@@ -113,7 +113,13 @@ const required = [
   ['check-in saver', /function saveCheckin\(/],
   ['feedback saver', /function saveFeedback\(/],
   ['optional profile card', /id="profAge"/],
-  ['optional profile read', /function renderReadiness\(/]
+  ['optional profile read', /function renderReadiness\(/],
+  ['load trend chart', /id="loadChart"/],
+  ['trend renderer', /function renderTrends\(/],
+  ['plan move control', /function moveSession\(/],
+  ['plan lock control', /function toggleSessionLock\(/],
+  ['plan delete control', /function deleteSession\(/],
+  ['backup download', /function downloadBackup\(/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 22 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 24 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings
@@ -108,3 +108,8 @@ reintroduce bright cyan/blue "AI" colours.
 - Readiness/feedback live in `Athlete` (`src/00_Core.gs`); endpoints `uiSaveCheckin` and
   `uiSaveWorkoutFeedback` validate input, the gatekeeper reads check-in triggers, and the nightly
   run sends the check-in + last 7 feedback entries to the AI.
+- Plan edits go through `CalendarRepo.setEventLock` / `deleteCoachEvent` / `moveCoachEvent`
+  (endpoints `uiSetSessionLock` / `uiDeleteSession` / `uiMoveSession`); they only accept
+  coach-managed, non-race, real (non-recurring) events. Locked sessions are never moved/deleted.
+- `uiExportData` is the backup surface; it deliberately excludes Script Properties credentials
+  and OAuth tokens. `getDashboardState().trends` is the 28-day `Coach.dailySeries` load series.

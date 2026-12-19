@@ -185,6 +185,67 @@ const CalendarRepo = (() => {
     return removed;
   }
 
+  /** Finds a coach-managed event and parses its metadata; rejects personal/race/locked edits. */
+  function editable_(cal, eventId, tz) {
+    const calEv = cal.getEventById(eventId);
+    if (!calEv) throw new Error('Session not found in the training calendar.');
+    if (typeof calEv.isRecurringEvent === 'function' && calEv.isRecurringEvent()) {
+      throw new Error('Recurring events cannot be edited from the coach.');
+    }
+    const parsed = Coach.parseEvents([calEv], tz)[0];
+    if (!parsed || !parsed.hasAppMeta || !parsed.meta || !parsed.meta.managed) {
+      throw new Error('Only coach-managed sessions can be edited.');
+    }
+    if (/\[RACE\]/i.test(calEv.getTitle() || '') || parsed.meta.isRace) {
+      throw new Error('Race events are protected; remove the race in Season & Races instead.');
+    }
+    return { calEv: calEv, parsed: parsed };
+  }
+
+  function setEventLock(cal, eventId, locked) {
+    const tz = Session.getScriptTimeZone();
+    const found = editable_(cal, eventId, tz);
+    const meta = Object.assign({}, found.parsed.meta, { locked: !!locked });
+    writeMeta_(found.calEv, bodyOf_(found.calEv.getDescription()), meta);
+    return { title: found.parsed.title, date: found.parsed.date, locked: !!locked };
+  }
+
+  function deleteCoachEvent(cal, eventId) {
+    const tz = Session.getScriptTimeZone();
+    const found = editable_(cal, eventId, tz);
+    if (found.parsed.meta.locked) throw new Error('Unlock the session first, then delete it.');
+    const title = found.parsed.title, date = found.parsed.date;
+    found.calEv.deleteEvent();
+    return { title: title, date: date };
+  }
+
+  function moveCoachEvent(cal, eventId, newDateStr) {
+    const tz = Session.getScriptTimeZone();
+    const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dayRe.test(String(newDateStr || ''))) throw new Error('New date must be YYYY-MM-DD.');
+    const today = DateUtil.format(new Date(), tz);
+    if (newDateStr < today) throw new Error('Cannot move a session into the past.');
+    const found = editable_(cal, eventId, tz);
+    if (found.parsed.meta.locked) throw new Error('Unlock the session first, then move it.');
+    if (newDateStr === found.parsed.date) return { title: found.parsed.title, date: newDateStr };
+
+    const [y, m, d] = newDateStr.split('-').map(Number);
+    const start = found.parsed.startTime;
+    const end = found.parsed.endTime;
+    const newStart = new Date(y, m - 1, d, start.getHours(), start.getMinutes(), 0);
+    const durationMs = Math.max(5 * 60000, end.getTime() - start.getTime());
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    const dayEvents = cal.getEvents(
+      new Date(y, m - 1, d, 0, 0, 0),
+      new Date(y, m - 1, d, 23, 59, 59)
+    );
+    if (dayEvents.some(ev => ev.getId() !== eventId)) {
+      throw new Error('That day already has a calendar event. Choose an empty day.');
+    }
+    found.calEv.setTime(newStart, newEnd);
+    return { title: found.parsed.title, date: newDateStr };
+  }
+
   /**
    * One-time v1 -> v2 migration: move coach metadata out of event descriptions and into
    * the `coach_meta` tag, keeping descriptions clean. Idempotent and safe to call often
@@ -268,6 +329,9 @@ const CalendarRepo = (() => {
     writeGeneratedDays,
     applyPatches,
     clearUnlockedFuture,
+    setEventLock,
+    deleteCoachEvent,
+    moveCoachEvent,
     ensureMetaMigrated,
     sendDigest
   };

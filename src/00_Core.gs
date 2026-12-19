@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 
 const Config = (() => {
   const DEFAULTS = {

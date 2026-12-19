@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-19
+Phase 2: plan editing, trends, race execution fields and data backup.
+
+### Added
+- **Edit one workout:** Move, Lock/Unlock and Delete buttons on each coach-managed event in
+  "Your next 7 days". Move preserves time/duration, requires an empty future date and blocks
+  the 3-day race protection window. Locked sessions cannot be moved/deleted; races and personal
+  events are protected. New endpoints: `uiMoveSession`, `uiSetSessionLock`, `uiDeleteSession`.
+- **28-day training-load chart** on Dashboard (inline bars, total/peak, per-day hover title),
+  from `loadHistory` via `Coach.dailySeries`.
+- **Race execution fields:** target finish time and race-day plan for each race, shown in the
+  race list, included in `nextRace` and the planning prompt; both are exported in backups.
+- **Download backup** (More coach tools): JSON of profile, races, check-ins, feedback, coach
+  memory, load history and last-run telemetry; never includes API keys or OAuth tokens.
+
+### Changed
+- `getDashboardState().upcoming7Days` now includes calendar event ids so the UI can edit a
+  session; `trends` returns 28 days of load.
+- Version 1.8.0; 24 test suites (new plan-editing/export and race-field tests).
+
 ## [1.7.0] - 2026-12-19
 Phase 1 of the athlete-feedback build: readiness, safety context and optional profile selections.
 

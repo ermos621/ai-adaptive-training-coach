@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.7.0)
+# 📘 AI Adaptive Training Coach — User Guide (v1.8.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -86,6 +86,17 @@ Under **Log session feedback**, record RPE 1–10, how it felt, pain 0–10, whe
 
 ### Optional athlete details
 In **Athlete Profile & AI → Optional: body, equipment & availability**, all fields are optional: age, weight (kg), height (cm), sex context, main focus, equipment available, preferred rest days/long day, maximum session minutes and injury/limitation notes. They are sent to the planning model as context; it is told to respect equipment, availability and session limits and never diagnose or treat injuries. This is a planning aid, not medical advice.
+
+### Editing one workout + trends
+Each coach-managed event in **Your next 7 days** has **Move**, **Lock/Unlock** and **Delete**:
+- **Lock** tells the nightly AI not to change that session; locked sessions cannot be moved/deleted.
+- **Move** asks for a new date (YYYY-MM-DD), keeps time/duration, needs an empty day and is blocked in the 3-day race window.
+- **Delete** removes one coach session; personal events and `[RACE]` events are rejected.
+
+The Dashboard **Training load — last 28 days** chart shows daily coach load, total and peak; hover a bar for its date. Under More coach tools, **Download backup** saves a JSON file (profile, races, check-ins, feedback, coach memory, load, last-run telemetry) with no API keys.
+
+### Race execution
+In **Season & Races**, add an optional **target finish time** (e.g. sub-1:50 half) and **race-day plan** (e.g. even splits, gel at 35 min). They appear in your race list and are sent to the planning model to shape taper/race week; the coach never schedules the race itself or promises a finish time.
 
 ## 4. Troubleshooting
 - **"This site can't be reached (localhost)" during Strava connect:** expected. Copy the full URL from the address bar and paste it into Step 2 of the UI.

@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.7.0**);
+automatic update. These steps move an existing install to the current release (**v1.8.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.7.0`
+   - version shows `v1.8.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,19 +65,19 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.7.0 specifically
+## Upgrading to v1.8.0 specifically
 
 - **No data migration.** Re-run the installer or copy `src/` as usual.
-- **New: Daily check-in** (Dashboard): sleep, energy, soreness, stress, pain, resting HR,
-  sick/injured/travelling flags, note. Saved for today; the next nightly/AI adjustment uses it.
-  Sick/injured check-ins and high pain block HARD sessions.
-- **New: Session feedback** (under check-in): RPE, feel, pain, missed/skipped + reason, note.
-  Last 7 entries go to the next AI adjustment; nothing is auto-penalised.
-- **New optional profile fields:** age, weight, height, sex context, main focus, equipment,
-  preferred rest days/long day, max session minutes, injury notes. Blank is fine.
-- **Reminder:** the in-app wording is explicit: planning aid, not medical advice.
-- **APK:** unchanged; still opens your saved `/exec` URL. The no-link baked-URL build is a later
-  phase.
+- **Plan controls:** each coach session in **Your next 7 days** has **Move**, **Lock/Unlock** and
+  **Delete**. Locked sessions are protected from the AI and from move/delete; race and personal
+  events cannot be edited here. Move needs an empty future day outside the 3-day race window.
+- **28-day load chart** on Dashboard, plus **Download backup** under More coach tools (JSON:
+  profile, races, check-ins, feedback, memory, load; no keys).
+- **Race execution:** add a target finish time and race-day plan per race; both show in the race
+  list and go to the planning prompt. Existing races can be re-added to include them.
+- **Phase 1 remains:** daily check-in/feedback, sick/injured/travel flags, optional profile
+  details.
+- **APK:** unchanged; baked-URL build is still a later phase.
 
 ---
 
@@ -85,10 +85,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.7.0
+git checkout v1.8.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.7.0"
-clasp deploy --description "v1.7.0"
+clasp version "v1.8.0"
+clasp deploy --description "v1.8.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -97,7 +97,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.7.0`.
+- Dashboard footer shows `v1.8.0`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

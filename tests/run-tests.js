@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.7.0');
+    assert.strictEqual(state.appVersion, '1.8.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -458,6 +458,8 @@ function runSuite() {
     assert.ok(state.metrics.monotony !== undefined && state.metrics.strain !== undefined, 'dashboard must expose monotony/strain');
     assert.strictEqual(typeof state.metrics.deloadRecommended, 'boolean');
     assert.strictEqual(typeof state.sportVolume7d, 'object');
+    assert.ok(Array.isArray(state.trends) && state.trends.length === 28, 'dashboard must expose 28-day load series');
+    assert.ok(Object.prototype.hasOwnProperty.call(state.upcoming7Days, 'length'));
   });
 
   test('6. clearUnlockedFuture() keeps personal events and clears only coach events', () => {
@@ -1029,6 +1031,63 @@ function runSuite() {
       maxHR: 185, restingHR: 55, ftpWatts: 0, llmModel: 'auto'
     })`, sandbox), /Age/);
     assert.throws(() => vm.runInContext(`uiSaveCheckin({ energy: 9 })`, sandbox), /Energy/);
+  });
+
+  test('23. plan editing (lock/move/delete) protects races/personal events and export omits secrets', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    const ids = vm.runInContext(`(function () {
+      const cal = CalendarApp.createCalendar('Training');
+      const make = (date, title, meta) => {
+        const [y, m, d] = date.split('-').map(Number);
+        const ev = cal.createEvent(title, new Date(y, m - 1, d, 7, 0), new Date(y, m - 1, d, 8, 0));
+        if (meta) ev.setTag('coach_meta', JSON.stringify(meta));
+        return ev.getId();
+      };
+      return JSON.stringify({
+        editable: make('2027-01-10', 'Easy Run', { managed: true, locked: false, tier: 'SUPPORT', sport: 'Run', intensity: 'EASY' }),
+        conflict: make('2027-01-12', 'Easy Ride', { managed: true, locked: false, tier: 'SUPPORT', sport: 'Ride', intensity: 'EASY' }),
+        personal: make('2027-01-13', 'Dentist', null)
+      });
+    })()`, sandbox);
+    const { editable, conflict, personal } = JSON.parse(ids);
+
+    const locked = vm.runInContext(`uiSetSessionLock(${JSON.stringify(editable)}, true)`, sandbox);
+    assert.strictEqual(locked.locked, true);
+    assert.throws(() => vm.runInContext(`uiMoveSession(${JSON.stringify(editable)}, '2027-01-11')`, sandbox), /Unlock/);
+    assert.throws(() => vm.runInContext(`uiDeleteSession(${JSON.stringify(editable)})`, sandbox), /Unlock/);
+    vm.runInContext(`uiSetSessionLock(${JSON.stringify(editable)}, false)`, sandbox);
+
+    const moved = vm.runInContext(`uiMoveSession(${JSON.stringify(editable)}, '2027-01-11')`, sandbox);
+    assert.strictEqual(moved.date, '2027-01-11');
+    assert.throws(() => vm.runInContext(`uiMoveSession(${JSON.stringify(editable)}, '2027-01-12')`, sandbox), /already has/);
+    assert.throws(() => vm.runInContext(`uiMoveSession(${JSON.stringify(editable)}, '2026-12-01')`, sandbox), /past/);
+    assert.throws(() => vm.runInContext(`uiDeleteSession(${JSON.stringify(personal)})`, sandbox), /coach-managed/);
+    const deleted = vm.runInContext(`uiDeleteSession(${JSON.stringify(editable)})`, sandbox);
+    assert.strictEqual(deleted.title, 'Easy Run');
+
+    const backup = vm.runInContext('uiExportData()', sandbox);
+    assert.strictEqual(backup.appVersion, '1.8.0');
+    assert.ok(backup.profile && typeof backup.profile.goals === 'string');
+    assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
+    assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');
+    assert.strictEqual(JSON.stringify(backup).includes('gkey'), false, 'backup must not include key values');
+  });
+
+  test('24. race execution fields (target time, race-day plan) are saved and exported', () => {
+    const env = createMockEnv();
+    const { sandbox } = env;
+    const msg = vm.runInContext(`uiSaveRaces([{
+      date: '2027-05-02', name: 'Spring Half', type: 'HalfMarathon', priority: 'A',
+      goal: 'Steady build', targetTime: 'sub-1:50', racePlan: 'Even splits; gel at 35 and 70 min'
+    }], false, null)`, sandbox);
+    assert.ok(/Saved 1 race/.test(msg));
+    const state = vm.runInContext('getDashboardState()', sandbox);
+    assert.strictEqual(state.races[0].targetTime, 'sub-1:50');
+    assert.strictEqual(state.races[0].racePlan, 'Even splits; gel at 35 and 70 min');
+    const backup = vm.runInContext('uiExportData()', sandbox);
+    assert.strictEqual(backup.races[0].targetTime, 'sub-1:50');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

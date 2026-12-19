@@ -113,6 +113,7 @@ function getDashboardState() {
     const end = new Date(ey, em - 1, ed, 0, 0, 0);
 
     upcoming = Coach.parseEvents(cal.getEvents(start, end), tz).map(e => ({
+      id: e.id,
       date: e.date,
       title: e.title,
       tier: e.meta ? e.meta.tier : 'UNKNOWN',
@@ -200,6 +201,7 @@ function getDashboardState() {
       daysTracked: metrics.daysTracked
     },
     coachMemory: props.getProperty('COACH_MEMORY') || 'No coach memory saved yet.',
+    trends: Coach.dailySeries(history, todayStr, 28),
     readiness: {
       checkin: Athlete.getCheckin(props, todayStr) || Athlete.latestCheckin(props),
       recentFeedback: Athlete.recentFeedback(props, 7)
@@ -494,6 +496,77 @@ function uiSaveWorkoutFeedback(feedback) {
   return entry;
 }
 
+/**
+ * Locks or unlocks one coach-managed session (locked sessions are not edited by the AI).
+ * @param {string} eventId calendar event id
+ * @param {boolean} locked
+ */
+function uiSetSessionLock(eventId, locked) {
+  Auth.assertOwner();
+  return CalendarRepo.setEventLock(ensureTrainingCalendar_(), String(eventId || ''), !!locked);
+}
+
+/**
+ * Moves one unlocked coach-managed session to an empty future date, preserving time/duration.
+ * @param {string} eventId
+ * @param {string} newDate YYYY-MM-DD
+ */
+function uiMoveSession(eventId, newDate) {
+  Auth.assertOwner();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(newDate || ''))) throw new Error('New date must be YYYY-MM-DD.');
+  const props = PropertiesService.getScriptProperties();
+  const seasonCtx = Coach.getSeasonContext(props, newDate);
+  if (seasonCtx && seasonCtx.nextRace && Math.abs(DateUtil.diffDays(newDate, seasonCtx.nextRace.date)) <= 3) {
+    throw new Error('Sessions cannot be moved into the 3-day race protection window.');
+  }
+  return CalendarRepo.moveCoachEvent(ensureTrainingCalendar_(), String(eventId || ''), String(newDate || ''));
+}
+
+/**
+ * Deletes one unlocked coach-managed session. Personal events and [RACE] events are rejected.
+ * @param {string} eventId
+ */
+function uiDeleteSession(eventId) {
+  Auth.assertOwner();
+  return CalendarRepo.deleteCoachEvent(ensureTrainingCalendar_(), String(eventId || ''));
+}
+
+/**
+ * Downloads a JSON backup of athlete data (no API keys or OAuth tokens).
+ * @returns {Object}
+ */
+function uiExportData() {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  const cfg = Config.get();
+  let history = [];
+  try {
+    const parsed = JSON.parse(props.getProperty('LOAD_HISTORY_28D') || '[]');
+    if (Array.isArray(parsed)) history = parsed;
+  } catch (_) {}
+  return {
+    exportedAt: new Date().toISOString(),
+    appVersion: APP_VERSION,
+    profile: {
+      goals: cfg.goals, schedulePrefs: cfg.schedulePrefs, trainingDays: cfg.trainingDays,
+      age: cfg.age, weightKg: cfg.weightKg, heightCm: cfg.heightCm, sex: cfg.sex,
+      sportFocus: cfg.sportFocus, equipment: cfg.equipment,
+      preferredRestDays: cfg.preferredRestDays, preferredLongDay: cfg.preferredLongDay,
+      maxSessionMin: cfg.maxSessionMin, injuryNotes: cfg.injuryNotes,
+      maxHR: cfg.maxHR, restingHR: cfg.restingHR, ftpWatts: cfg.ftpWatts,
+      calendarName: cfg.calendarName, llmModel: cfg.llmModel,
+      autoModelFallback: cfg.autoModelFallback, includeNutrition: cfg.includeNutrition,
+      notifyEmail: cfg.notifyEmail
+    },
+    races: safeJsonArray(props.getProperty('SEASON_RACES')),
+    checkins: Athlete.recentCheckins(props, 30),
+    feedback: Athlete.recentFeedback(props, 30),
+    coachMemory: props.getProperty('COACH_MEMORY') || '',
+    loadHistory: history,
+    lastRun: lastRunFromProps_(props)
+  };
+}
+
 function uiGetStravaOAuthLink() {
   Auth.assertOwner();
   return getStravaAuthUrl();
@@ -543,7 +616,9 @@ function uiSaveRaces(races, syncCalendar, removedRace) {
         name: Coach.clampTitle(raw.name),
         type: type,
         priority: priority,
-        goal: String(raw.goal || '').slice(0, 300)
+        goal: String(raw.goal || '').slice(0, 300),
+        targetTime: String(raw.targetTime || '').slice(0, 30),
+        racePlan: String(raw.racePlan || '').slice(0, 500)
       };
     })
     .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.name)
