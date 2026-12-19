@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.9.1');
+    assert.strictEqual(state.appVersion, '1.10.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -1071,7 +1071,7 @@ function runSuite() {
     assert.strictEqual(deleted.title, 'Easy Run');
 
     const backup = vm.runInContext('uiExportData()', sandbox);
-    assert.strictEqual(backup.appVersion, '1.9.1');
+    assert.strictEqual(backup.appVersion, '1.10.0');
     assert.ok(backup.profile && typeof backup.profile.goals === 'string');
     assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
     assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');

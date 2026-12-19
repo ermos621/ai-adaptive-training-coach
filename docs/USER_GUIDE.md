@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.9.1)
+# 📘 AI Adaptive Training Coach — User Guide (v1.10.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -76,6 +76,12 @@ Open **Athlete Profile & AI** after setting Max HR, Resting HR and (optionally) 
 - **Cycling power (Coggan, % of FTP):** Z1 <55%, Z2 56–75%, Z3 76–90%, Z4 91–105%, Z5 106–120%, Z6 121–150%.
 
 The exact bpm/watt ranges are shown in the profile tab and passed to the coach, which is instructed to prescribe those ranges rather than inventing numbers. If your zones look wrong, fix Max/Resting HR or FTP — everything downstream depends on them.
+
+### Getting around (shorter pages)
+- **Dashboard:** **Today** shows today's session and check-in status. Use **Check in today / Update check-in** to open the check-in form. The 28-day load chart, last coach update, metrics and coach notes are under **Insights & metrics**; **More coach tools** stays collapsed.
+- **Athlete Profile & AI:** four accordions — Training basics (open), AI model, Body/equipment, Training zones. The **Save changes** bar sticks to the bottom while you edit.
+- **API Connections:** keys and Strava connect are open; **Check Strava data** and **Data sources & import** are collapsible. The Dashboard shortcut opens Check Strava data for you.
+- **Season & Races:** **Add a race or event** is collapsed until needed.
 
 ### Daily check-in and session feedback
 On the Dashboard, **Daily check-in** takes about 20 seconds and is optional:

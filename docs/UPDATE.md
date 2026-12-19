@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.9.1**);
+automatic update. These steps move an existing install to the current release (**v1.10.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.9.1`
+   - version shows `v1.10.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,18 +65,18 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.9.1 specifically
+## Upgrading to v1.10.0 specifically
 
 - **No data migration.** Re-run the installer or copy `src/` as usual.
-- **Description fix:** Dashboard session cards now show a clean preview plus **Show full session**
-  (and **Show less**). Full workout/nutrition text is no longer cut mid-word.
-- **Safety fix:** injured or high-pain check-ins block HARD sessions in the validator.
-- **CSV/import fixes:** quoted commas, Excel BOMs and semicolon/tab files parse; CSV-only users
-  can use Check Strava data.
-- **Other included from v1.9.0/v1.8.0/v1.7.0:** reminders, data sources/CSV import, Android
-  baked-URL build, plan editing, trends, race target/plan, backup, check-ins/feedback, optional
-  profile details.
-- See [`QA_REPORT.md`](QA_REPORT.md) for the scenario matrix and fixed bugs.
+- **Shorter Dashboard:** **Today** first; check-in collapsible; insights/load/metrics/coach notes
+  collapsed under **Insights & metrics**; More coach tools still collapsed.
+- **Profile accordions:** Training basics, AI model, Body/equipment, Training zones. One sticky
+  **Save changes** bar replaces the two duplicated save buttons.
+- **API accordions:** Check Strava data and Data sources & import collapse; the Dashboard shortcut
+  opens Check Strava data for you.
+- **Races:** Add-race form is collapsed until needed and closes after saving.
+- All existing features are unchanged; this is a layout/disclosure pass using the same palette,
+  type and components. Hard-refresh after deploying.
 
 ---
 
@@ -84,10 +84,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.9.1
+git checkout v1.10.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.9.1"
-clasp deploy --description "v1.9.1"
+clasp version "v1.10.0"
+clasp deploy --description "v1.10.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -96,7 +96,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.9.1`.
+- Dashboard footer shows `v1.10.0`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

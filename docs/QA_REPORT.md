@@ -1,4 +1,4 @@
-# QA report — v1.9.1 (2026-12-19)
+# QA report — v1.10.0 (2026-12-19)
 
 Scope: web UI, Apps Script endpoints, plan guardrails, data imports, reminders, Android APK.
 Method: 29 Node suites, static checks, headless-Chrome interaction checks (light/dark, five text
@@ -44,7 +44,8 @@ regression pass, not a formal security certification (see [`SECURITY_AUDIT.md`](
 | Models/AI | Paid/free tier detection, Auto choice, model validation, cache invalidation, 401 abort, fallback, prompt schemas | Pass |
 | Auth/security | Owner guard on every endpoint, fail-closed identity, OAuth state required/consumed, secret scan, export redaction | Pass |
 | Android | Debug APK built with baked deployment URL; BuildConfig/DEX contains URL; no-link auto-open path; manifest versionCode 2 | Pass (no physical-device installation in this environment) |
-| Deployment | v1.9.1 pushed and deployed to the existing URL (clasp deployment @14) | Pass |
+| Deployment | v1.10.0 pushed and deployed to the existing URL (clasp deployment @16) | Pass |
+| UX/layout | Today card, check-in open/focus, accordion defaults (basics open; model/optional/zones/insights closed), sticky save, race form close, Strava data shortcut, light/dark + mobile | Pass |
 
 ## Verification commands
 

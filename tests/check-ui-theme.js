@@ -126,7 +126,12 @@ const required = [
   ['CSV import handler', /function importActivities\(/],
   ['source renderer', /function renderSources\(/],
   ['full description toggle', /function toggleDescription\(/],
-  ['full description button', /Show full session/]
+  ['full description button', /Show full session/],
+  ['today card', /id="todaySession"/],
+  ['check-in accordion', /id="checkinDetails"/],
+  ['sticky profile save', /class="sticky-save"/],
+  ['collapsible insights', /id="insightsDetails"/],
+  ['collapsible race form', /id="addRaceDetails"/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

@@ -3,6 +3,25 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-19
+UX simplification pass — shorter pages, same editorial theme and colours.
+
+### Changed
+- **Dashboard:** new **Today** card (today's session + check-in summary + one action). The daily
+  check-in/feedback form is collapsed; **Check in today / Update check-in** opens and focuses it.
+  Last coach update, phase/load/volume metrics, 28-day load chart and coach notes are grouped under
+  a collapsed **Insights & metrics** section. More coach tools stays collapsed.
+- **Athlete Profile & AI:** split into four accordion sections — **Training basics** (open),
+  **AI model**, **Body, equipment & availability (optional)** and **Training zones (read-only)**.
+  One sticky **Save changes** bar replaces the duplicate save buttons; saved state is confirmed.
+- **API Connections:** **Check Strava data** and **Data sources & import** are now accordion
+  sections; keys and Strava connect stay open. The Dashboard shortcut opens the data section
+  automatically.
+- **Season & Races:** **Add a race or event** is collapsed until needed; it closes after adding.
+- Reused existing tokens/card/serif/pill/button styles; no new colours. Accordion summaries have a
+  clear +/− affordance, native expanded/collapsed semantics, and all controls keep 48px targets.
+- Version 1.10.0; tests unchanged at 29 suites, UX checks extended.
+
 ## [1.9.1] - 2026-12-19
 QA/bugfix release after the feature phases. Full scenario matrix: [`docs/QA_REPORT.md`](docs/QA_REPORT.md).
 

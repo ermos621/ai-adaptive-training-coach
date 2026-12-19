@@ -226,6 +226,39 @@
       box-shadow: var(--shadow-soft);
     }
     .card.compact { padding: 20px 22px; }
+    details.card.accordion { padding: 0; overflow: hidden; }
+    details.card.accordion > summary {
+      min-height: 60px; margin: 0; padding: 18px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      font-family: var(--font-serif); font-size: 1.5rem; font-weight: 600; line-height: 1.15;
+      color: var(--text); list-style: none; border-bottom: 1px solid transparent;
+    }
+    details.card.accordion > summary::-webkit-details-marker { display: none; }
+    details.card.accordion > summary::after {
+      content: '+'; flex: 0 0 auto; color: var(--primary);
+      font-family: var(--font-sans); font-size: 1.55rem; font-weight: 400; line-height: 1;
+    }
+    details.card.accordion[open] > summary { border-bottom-color: var(--border); }
+    details.card.accordion[open] > summary::after { content: '\2212'; }
+    .accordion-body { padding: 18px 24px 24px; }
+    .sticky-save {
+      position: sticky; bottom: 12px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      margin: 18px 0 0; padding: 12px 16px;
+      border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); box-shadow: var(--shadow-soft);
+    }
+    .today-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+    .today-panel { min-width: 0; }
+    .today-session {
+      margin-top: 8px; font-family: var(--font-serif); font-size: 1.45rem; line-height: 1.2;
+    }
+    .insight-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .insight-item {
+      padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+    }
+    .insight-item + .insight-section { margin-top: 18px; }
+    .insight-section { margin-top: 18px; }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
     .grid .card { margin-bottom: 0; }
     .stat-label {
@@ -404,6 +437,12 @@
       .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 18px; }
       .tab { text-align: left; }
       .card { padding: 20px 18px; }
+      details.card.accordion { padding: 0; }
+      details.card.accordion > summary { padding: 16px 18px; font-size: 1.35rem; }
+      .accordion-body { padding: 16px 18px 20px; }
+      .today-grid, .insight-grid { grid-template-columns: 1fr; }
+      .sticky-save { bottom: 8px; flex-direction: column; align-items: stretch; }
+      .sticky-save .btn { width: 100%; }
       .actions, .row { grid-template-columns: 1fr; }
       .actions .primary-action { grid-column: auto; }
       .btn-row { flex-direction: column; }
@@ -477,8 +516,26 @@
 
     <main id="main">
       <div id="tab-dash" class="panel active" role="tabpanel" aria-labelledby="tabbtn-dash">
-        <section class="card" aria-labelledby="checkinHeading">
-          <h2 id="checkinHeading">Daily check-in</h2>
+        <section class="card" aria-labelledby="todayHeading">
+          <h2 id="todayHeading">Today <span class="muted small" id="todayDate"></span></h2>
+          <div class="today-grid">
+            <div class="today-panel">
+              <div class="stat-label">Next session</div>
+              <div id="todaySession" class="today-session">Loading...</div>
+            </div>
+            <div class="today-panel">
+              <div class="stat-label">Check-in</div>
+              <div class="muted" id="todayCheckin">No check-in yet.</div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-small js-action" id="todayCheckinBtn" onclick="openCheckin()">Check in today</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <details class="card accordion" id="checkinDetails">
+          <summary>Daily check-in &amp; session feedback</summary>
+          <div class="accordion-body">
           <p class="section-intro">Optional, ~20 seconds. Helps the coach ease off when you are tired, sick, injured or travelling.</p>
           <div class="row">
             <div><label for="checkinSleep">Sleep (hours)</label><input type="number" id="checkinSleep" min="0" max="16" step="0.5" placeholder="e.g. 7.5"></div>
@@ -563,7 +620,8 @@
             </div>
             <p class="muted small" id="feedbackStatus" role="status"></p>
           </details>
-        </section>
+          </div>
+        </details>
 
         <section class="card" aria-labelledby="upcomingHeading">
           <h2 id="upcomingHeading">Your next 7 days</h2>
@@ -594,44 +652,50 @@
           </details>
         </section>
 
-        <section class="card compact" aria-labelledby="lastRunHeading">
+        <details class="card accordion" id="insightsDetails">
+          <summary>Insights &amp; metrics</summary>
+          <div class="accordion-body">
+        <section class="insight-item" aria-labelledby="lastRunHeading">
           <h2 id="lastRunHeading">Last coach update</h2>
           <div id="lastRun"></div>
         </section>
 
-        <div class="grid">
-          <section class="card compact" aria-labelledby="phaseLabel">
+        <div class="insight-grid insight-section">
+          <section class="insight-item" aria-labelledby="phaseLabel">
             <div class="stat-label" id="phaseLabel">Training phase</div>
             <div class="stat-val" id="statPhase">&mdash;</div>
             <div class="muted" id="statNextRace">No race added yet</div>
           </section>
-          <section class="card compact" aria-labelledby="balanceLabel">
+          <section class="insight-item" aria-labelledby="balanceLabel">
             <div class="stat-label" id="balanceLabel">Training balance</div>
             <div class="stat-val" id="statAcwr">&mdash;</div>
             <div class="muted" id="statAcwrLabel">Recent load compared with your usual load</div>
             <div class="muted small" id="statLoadDetail">7 days: 0 &middot; 28-day average: 0</div>
           </section>
-          <section class="card compact" aria-labelledby="volumeLabel">
+          <section class="insight-item" aria-labelledby="volumeLabel">
             <div class="stat-label" id="volumeLabel">This week by sport</div>
             <div class="muted" id="statVolume" style="margin-top:8px">No sessions logged yet.</div>
           </section>
         </div>
 
-        <section class="card compact" aria-labelledby="trendHeading">
+        <section class="insight-item insight-section" aria-labelledby="trendHeading">
           <h2 id="trendHeading">Training load &mdash; last 28 days</h2>
           <div id="loadChart" class="load-chart" role="img" aria-label="Daily training load for the last 28 days"></div>
           <div class="muted small" id="loadChartDetail" style="margin-top:8px">No load history yet.</div>
         </section>
 
-        <details class="card compact">
+        <details class="insight-section">
           <summary>Coach notes and advanced metrics</summary>
           <div class="muted" id="statMemory">Loading...</div>
+        </details>
+          </div>
         </details>
       </div>
 
       <div id="tab-races" class="panel" role="tabpanel" aria-labelledby="tabbtn-races">
-        <div class="card">
-          <h2>Add a race or event</h2>
+        <details class="card accordion" id="addRaceDetails">
+          <summary>Add a race or event</summary>
+          <div class="accordion-body">
           <p class="section-intro">Your coach will ease your training before the event and protect it on your calendar.</p>
           <div class="row">
             <div><label for="raceDate">Race date</label><input type="date" id="raceDate"></div>
@@ -666,7 +730,8 @@
           <div class="btn-row">
             <button class="btn btn-primary js-action" onclick="addRace(this)">Add race to my calendar</button>
           </div>
-        </div>
+          </div>
+        </details>
 
         <div class="card">
           <h2>Your races</h2>
@@ -675,8 +740,9 @@
       </div>
 
       <div id="tab-profile" class="panel" role="tabpanel" aria-labelledby="tabbtn-profile">
-        <div class="card">
-          <h2>About you and your training</h2>
+        <details class="card accordion" id="profileBasics" open>
+          <summary>Training basics</summary>
+          <div class="accordion-body">
           <p class="section-intro">A few details help your coach build sessions that suit you.</p>
           <div class="field-head">
             <label for="profGoals">Your training goals</label>
@@ -707,6 +773,12 @@
             <div><label for="profRestHR">Resting heart rate (bpm)</label><input type="number" id="profRestHR" min="30" max="100" step="1"></div>
             <div><label for="profFTP">Cycling power (FTP watts, optional)</label><input type="number" id="profFTP" min="0" max="600" step="1"></div>
           </div>
+          </div>
+        </details>
+
+        <details class="card accordion" id="profileModel">
+          <summary>AI model</summary>
+          <div class="accordion-body">
           <label for="profModel">AI model</label>
           <select id="profModel">
             <option value="auto">Auto &mdash; newest free Gemini Flash (recommended)</option>
@@ -720,13 +792,13 @@
           <div class="checkline"><input type="checkbox" id="profFallback"><label for="profFallback">Use another free model if the daily limit is reached</label></div>
           <div class="checkline"><input type="checkbox" id="profNutrition"><label for="profNutrition">Include food and calorie suggestions in my workouts</label></div>
           <div class="checkline"><input type="checkbox" id="profEmail"><label for="profEmail">Email me when my plan changes</label></div>
-          <div class="btn-row">
-            <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save my profile</button>
-          </div>
-        </div>
 
-        <div class="card">
-          <h2>Optional: body, equipment &amp; availability</h2>
+          </div>
+        </details>
+
+        <details class="card accordion" id="profileOptional">
+          <summary>Body, equipment &amp; availability <span class="muted small">(optional)</span></summary>
+          <div class="accordion-body">
           <p class="section-intro">All optional. These help your coach choose sensible sessions and avoid equipment or availability you do not have.</p>
           <div class="row">
             <div><label for="profAge">Age</label><input type="number" id="profAge" min="10" max="100" step="1"></div>
@@ -785,15 +857,20 @@
           <label for="profInjuryNotes">Injuries or limitations (optional)</label>
           <textarea id="profInjuryNotes" maxlength="500" placeholder="e.g. left calf tightness; avoid heavy lower-body work the day before long runs"></textarea>
           <p class="field-hint">Not medical advice. This is a training planning aid; consult a qualified clinician for injuries or symptoms. Injury notes are treated as context, not instructions.</p>
-          <div class="btn-row">
-            <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save my profile</button>
           </div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h2>Your training zones</h2>
+        <details class="card accordion" id="profileZones">
+          <summary>Training zones <span class="muted small">(read-only)</span></summary>
+          <div class="accordion-body">
           <div class="muted">Based on your heart rate and cycling power above. Your coach uses these ranges when writing sessions.</div>
           <div id="zonesTable" style="margin-top:10px"></div>
+          </div>
+        </details>
+
+        <div class="sticky-save" id="profileSaveBar">
+          <span class="muted small" id="profileSaveNote">Your changes apply after saving.</span>
+          <button class="btn btn-primary js-action" onclick="saveProfile(this)">Save changes</button>
         </div>
       </div>
 
@@ -835,18 +912,21 @@
           </div>
         </div>
 
-        <div class="card">
-          <h2>3. Check Strava data</h2>
+        <details class="card accordion" id="stravaDataDetails">
+          <summary>3. Check Strava data</summary>
+          <div class="accordion-body">
           <p class="section-intro">Confirm the coach is receiving your activities. This shows the same last-7-days data the nightly check uses.</p>
           <div class="btn-row" style="margin-top:0">
             <button class="btn btn-secondary js-action" onclick="loadStravaActivities(this, true)">Check Strava data</button>
           </div>
           <p class="muted small" id="stravaDataStatus" role="status">Not checked yet.</p>
           <div id="stravaActivities"></div>
-        </div>
+          </div>
+        </details>
 
-        <div class="card">
-          <h2>4. Data sources &amp; import (optional)</h2>
+        <details class="card accordion" id="dataSourcesDetails">
+          <summary>4. Data sources &amp; import <span class="muted small">(optional)</span></summary>
+          <div class="accordion-body">
           <p class="section-intro">Garmin, Wahoo, Suunto and COROS usually reach the coach through Strava. Apple Health can be exported/converted to CSV. Tick the sources you use.</p>
           <div class="option-grid" id="sourcesGrid">
             <label><input type="checkbox" value="Strava" id="srcStrava"> Strava</label>
@@ -878,7 +958,8 @@
           </div>
           <p class="field-hint">CSV columns: <code>date,sport,name,minutes,km,avg_hr</code> (header optional). Keep rows to the days you want; imports are merged as fallback and only fill gaps not already covered by Strava/Hevy on the same day + sport. Apple Health: export/convert to CSV first (e.g. Shortcuts or Health Auto Export); raw Health XML is not parsed here.</p>
           <p class="muted small" id="importStatus" role="status"></p>
-        </div>
+          </div>
+        </details>
       </div>
     </main>
 
@@ -1065,6 +1146,7 @@
       renderKeyPlaceholders(s);
       renderReadiness(s);
       renderSources(s);
+      renderToday(s);
       renderPlanNote();
 
       if (s.secretsSet.gemini && !MODELS_LOADED) {
@@ -1323,6 +1405,48 @@
           ? 'Last feedback: ' + fb.date + (fb.rpe ? ' · RPE ' + fb.rpe : '') + (fb.missed ? ' · missed' : '') + (fb.feel ? ' · ' + fb.feel : '')
           : 'No feedback logged yet.';
       }
+    }
+
+    function renderToday(s) {
+      const sessionEl = document.getElementById('todaySession');
+      const checkEl = document.getElementById('todayCheckin');
+      const btn = document.getElementById('todayCheckinBtn');
+      const dateEl = document.getElementById('todayDate');
+      if (!sessionEl || !checkEl || !btn) return;
+      if (dateEl) dateEl.textContent = friendlyDate(s.todayStr);
+      const events = (s.upcoming7Days || []).filter(e => e.date === s.todayStr);
+      if (events.length) {
+        const first = events[0];
+        sessionEl.textContent = first.title + (events.length > 1 ? ' (+' + (events.length - 1) + ' more)' : '');
+      } else {
+        sessionEl.textContent = 'No session on the calendar today';
+      }
+      const c = s.readiness && s.readiness.checkin;
+      const today = c && c.date === s.todayStr ? c : null;
+      if (today) {
+        const flags = [];
+        if (today.sick) flags.push('sick');
+        if (today.injured) flags.push('injured');
+        if (today.travel) flags.push('travelling');
+        checkEl.textContent = 'Saved today · Energy ' + today.energy + '/5 · Soreness ' +
+          today.soreness + '/5' + (flags.length ? ' · ' + flags.join(', ') : '');
+        btn.textContent = 'Update check-in';
+      } else {
+        checkEl.textContent = c ? 'Last saved ' + c.date : 'No check-in yet';
+        btn.textContent = 'Check in today';
+      }
+    }
+
+    function openCheckin() {
+      const panel = document.getElementById('checkinDetails');
+      if (!panel) return;
+      panel.open = true;
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      setTimeout(() => {
+        const first = document.getElementById('checkinSleep');
+        if (first) first.focus();
+      }, 250);
     }
 
     function renderSources(s) {
@@ -1659,6 +1783,8 @@
       showToast('Saving race and locking [RACE] on your calendar...');
       callServer('uiSaveRaces', [races, true, null], btn, msg => {
         showToast(msg);
+        const details = document.getElementById('addRaceDetails');
+        if (details) details.open = false;
         document.getElementById('raceName').value = '';
         document.getElementById('raceGoal').value = '';
         document.getElementById('raceTargetTime').value = '';
@@ -1700,7 +1826,12 @@
         includeNutrition: document.getElementById('profNutrition').checked,
         notifyEmail: document.getElementById('profEmail').checked
       };
-      callServer('uiSaveProfile', [payload], btn, msg => { showToast(msg); loadState(); });
+      callServer('uiSaveProfile', [payload], btn, msg => {
+        showToast(msg);
+        const note = document.getElementById('profileSaveNote');
+        if (note) note.textContent = 'Saved just now.';
+        loadState();
+      });
     }
 
     function saveKeys(btn) {
@@ -1771,6 +1902,8 @@
     }
 
     function openStravaData() {
+      const details = document.getElementById('stravaDataDetails');
+      if (details) details.open = true;
       switchTab('keys', document.getElementById('tabbtn-keys'));
     }
 
