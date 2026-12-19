@@ -6,6 +6,7 @@
 src_backup_*/
 apply-fixes.ps1
 testing.ps1
+dist/*-baked.apk
 
 # Nested harness copy (local only)
 Harness test/
