@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.4.1)
+# 📘 AI Adaptive Training Coach — User Guide (v1.5.0)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -11,7 +11,7 @@ Instead of sending your whole workout history to an AI every day, this app split
 - **Per-sport comparison:** the coach compares what was planned with what was uploaded for each sport separately, so a long ride can never "cover" a missed run, and the trigger tells you which sport was missed.
 - **80/20 distribution:** at least 80% of weekly endurance time is easy (Z1–Z2). If the AI proposes too much hard work, the code rebalances it to easy volume.
 - **Hard/easy guardrails:** a code-level validator rejects AI edits that stack `HARD` days, put hard work less than 48 h apart in the same sport, place hard work next to the long session, or move `[RACE]`/`[LOCKED]` events.
-- **Load ceilings:** weekly volume may grow at most 15% week-on-week, there is always at least one rest day per 7 days, and never more than 6 consecutive training days.
+- **Load ceilings:** weekly volume may grow at most 15% week-on-week, there are at least **2 full rest days per 7 days**, never more than **3 consecutive running days**, and never more than **5 consecutive training days**.
 - **Taper & race week:** taper length depends on race type (5K → ultra/triathlon). Nothing hard is scheduled in the last 3 days before a race, and the ±3-day race window cannot be changed by the AI.
 - **Illness:** `[SICK]` blocks hard sessions for 3 days in code, not just in the prompt.
 - **Deload awareness:** a 4th week should be a deload (−40–50% volume); the weekly review flags it and the model is instructed to plan it.
@@ -55,7 +55,10 @@ In **Athlete Profile & AI**, write a few rough words in **Your training goals** 
 It only expands what you wrote (it is instructed not to invent injuries, races or availability), the result is placed in the textarea for you to review, and nothing is saved until you press **Save my profile**. Each field is capped at 500 characters.
 
 ### Choosing an AI model
-**Auto** is recommended: it picks the newest free Gemini Flash model. To use another model your key has access to — including paid Pro/premium tiers — press **Load available models**; the dropdown is filled live from your Gemini account’s `/models` endpoint. Paid keys may therefore show many more options than free keys. **Load available models** also refreshes the list (the list is cached for 6 hours). If you choose a model that later becomes unavailable, keep **Auto-fallback** ticked so the coach can move to another candidate.
+**Auto** is recommended: after loading models it shows **Google Gemini access detected** and which model it will use. Free access → newest Flash; paid access (Pro/premium models visible) → premium model first with Flash fallback. To use another model your key has access to, press **Load available models**; the dropdown is filled live from your Gemini account’s `/models` endpoint (chat models only, cached 6 hours; the button refreshes). The Gemini API has no billing endpoint, so the paid/free label is inferred from the models your key can see. If you choose a model that later becomes unavailable, keep **Auto-fallback** ticked so the coach can move to another candidate.
+
+### Checking that Strava data is arriving
+Open **API Connections** and use **3. Check Strava data** (or **Dashboard → More coach tools → Check Strava data**). The app fetches the real last 7 days from Strava/Hevy — the same data the nightly check uses — and lists each activity with date, sport, name, source, km, minutes, HR/sets/RPE and coach load, plus totals and the fetch time. If the list is empty, confirm the activity is within 7 days and synced in Strava, then press **Check Strava data** again (results are cached 10 minutes; the button forces a fresh fetch).
 
 ### Training zones (used by the AI)
 Open **Athlete Profile & AI** after setting Max HR, Resting HR and (optionally) FTP. The app computes:
@@ -73,6 +76,7 @@ The exact bpm/watt ranges are shown in the profile tab and passed to the coach, 
 - **HTTP 401 from Strava:** the app refreshes once automatically; if it persists, use **API Connections → Clear Strava** and reconnect.
 - **HTTP 429 from Gemini:** keep **Auto-fallback** checked in **Athlete Profile & AI** so the coach switches to a high-quota Flash-Lite model.
 - **Model dropdown only shows Auto:** save your Gemini key first, then press **Load available models**. If it fails, check the key and network connection; a free key will not list paid-only models.
+- **No activities in “Check Strava data”:** the coach reads only your own activities with a start time in the last 7 days. If Strava shows them, reconnect Strava (full localhost URL required) and re-check; Hevy sessions come via Strava descriptions or your optional Hevy key.
 - **No last run / stale warning:** open **Dashboard → Show diagnostics**. If `trigger OFF`, click **Turn on nightly updates**. Apps Script triggers can be dropped by Google after repeated failures — reinstalling fixes it.
 - **Reset the 28-day memory:** in **Project Settings → Script Properties**, delete `LOAD_HISTORY_28D`, `COACH_MEMORY`, `LAST_RUN_AT`, `LAST_RUN_STATUS` and `LAST_RUN_DETAIL`.
 - **Reset calendar metadata migration:** delete `META_TAG_MIGRATION` (the app re-runs the migration on the next load).

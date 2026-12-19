@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 
 const Config = (() => {
   const DEFAULTS = {
@@ -31,7 +31,9 @@ const Config = (() => {
     HARD_MAX_PER_WEEK: 3,
     EASY_INTENSITY_SHARE_MIN: 0.8,
     WEEK_LOAD_GROWTH_MAX: 1.15,
-    MAX_CONSECUTIVE_TRAINING_DAYS: 6,
+    MAX_CONSECUTIVE_TRAINING_DAYS: 5,
+    MAX_CONSECUTIVE_RUN_DAYS: 3,
+    REST_DAYS_PER_WEEK: 2,
     RACE_PROTECT_DAYS: 3,
     ILLNESS_BLOCK_DAYS: 3,
     LONG_SESSION_MIN: 120,
@@ -57,7 +59,7 @@ const Config = (() => {
       calendarName: props.getProperty('CALENDAR_NAME') || DEFAULTS.CALENDAR_NAME,
       stravaApiBase: props.getProperty('STRAVA_API_BASE') || DEFAULTS.STRAVA_API_BASE,
       goals: props.getProperty('USER_GOALS') || 'Build general aerobic fitness and strength 4-5 days/week',
-      schedulePrefs: props.getProperty('SCHEDULE_PREFS') || 'Mon-Sat training, Sunday long session or rest; 45-75 min',
+      schedulePrefs: props.getProperty('SCHEDULE_PREFS') || '4-5 training days per week with at least 2 rest days; long session at the weekend; 45-75 min',
       maxHR: intProp(props, 'USER_MAX_HR', 185),
       restingHR: intProp(props, 'USER_RESTING_HR', 55),
       ftpWatts: intProp(props, 'USER_FTP_WATTS', 0),

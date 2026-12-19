@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.4.1**);
+automatic update. These steps move an existing install to the current release (**v1.5.0**);
 they also work for future releases.
 
 ## Rules
@@ -57,7 +57,7 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.4.1`
+   - version shows `v1.5.0`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
@@ -65,19 +65,21 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ---
 
-## Upgrading to v1.4.1 specifically
+## Upgrading to v1.5.0 specifically
 
-- **Security patch; no data migration.** Re-run the installer or copy `src/` as usual. Details:
-  [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md).
-- **Strava reconnect:** the app now requires the **full** localhost redirect URL (it includes
-  `state` and `code`). Pasting only the code, or an old URL, is rejected with a clear message.
-  If you already connected Strava, no action is needed until you reconnect.
-- **AI models:** saved model IDs are validated; if you had a non-standard value saved, open
-  **Athlete Profile & AI**, press **Load available models**, choose a model and save. `Auto` now
-  only picks free Flash models; premium models are manual choices from the fetched list.
-- **Installer:** `clasp` now defaults to the validated version `3.4.1` instead of `latest`.
-- **Carried from v1.4.0/v1.3.0:** Improve-with-AI profile buttons, live model list, editorial
-  forest/amber UI, five-stage text bar, light/dark themes and hero photo.
+- **No data migration.** Re-run the installer or copy `src/` as usual.
+- **Check Strava data:** new card under API Connections (**3. Check Strava data**) and a shortcut
+  under Dashboard → More coach tools. Shows the last 7 days of fetched activities with stats;
+  cached 10 minutes, button forces refresh.
+- **Less running every day:** generated plans now enforce at least **2 full rest days per 7**, no
+  more than **3 consecutive running days**, and no more than **5 consecutive training days**.
+  Existing calendar workouts are not changed retroactively — use **Clear unlocked training plan**
+  then **Create a 14-day plan** to regenerate if your current plan is too dense.
+- **Auto model:** now chooses by the detected Gemini access tier (paid → premium model first,
+  free → newest Flash, Flash fallback) and shows the detected tier and chosen model under the
+  dropdown. Tier is inferred from models visible to the key; Gemini has no billing endpoint.
+- **Security fixes from v1.4.1 remain:** fail-closed owner guard, required OAuth state, validated/
+  escaped model IDs, cache isolation, pinned `clasp 3.4.1`.
 - **APK:** no new APK is needed; it opens your saved `/exec` URL.
 
 ---
@@ -86,10 +88,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.4.1
+git checkout v1.5.0
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.4.1"
-clasp deploy --description "v1.4.1"
+clasp version "v1.5.0"
+clasp deploy --description "v1.5.0"
 ```
 
 Then open the web app and follow the manual steps above.
@@ -98,7 +100,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.4.1`.
+- Dashboard footer shows `v1.5.0`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

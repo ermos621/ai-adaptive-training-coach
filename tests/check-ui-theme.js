@@ -102,7 +102,11 @@ const required = [
   ['improve handler', /function enhanceField\(/],
   ['model list loader', /function loadAvailableModels\(/],
   ['model status region', /id="modelsStatus"[^>]*role="status"/],
-  ['dynamic model options', /function renderModelOptions\(/]
+  ['dynamic model options', /function renderModelOptions\(/],
+  ['access tier note', /id="planNote"/],
+  ['Strava data card', /id="stravaActivities"/],
+  ['Strava data loader', /function loadStravaActivities\(/],
+  ['Strava data summary', /function renderStravaActivities\(/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

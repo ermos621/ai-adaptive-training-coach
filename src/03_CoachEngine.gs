@@ -758,6 +758,20 @@ const Coach = (() => {
   function ensureRestDays(kept) {
     if (kept.length < 7) return kept;
 
+    // No more than 3 consecutive running days (protects against "running every day").
+    let runStreak = 0;
+    kept.forEach(d => {
+      if (d.sport === 'Run') {
+        runStreak++;
+        if (runStreak > Config.DEFAULTS.MAX_CONSECUTIVE_RUN_DAYS) {
+          toRest(d);
+          runStreak = 0;
+        }
+      } else {
+        runStreak = 0;
+      }
+    });
+
     let streak = 0;
     kept.forEach(d => {
       if (d.sport === 'Rest') { streak = 0; return; }
@@ -768,7 +782,11 @@ const Coach = (() => {
       }
     });
 
-    const needed = Math.floor(kept.length / 7);
+    // At least two full rest days per 7 (4 in a 14-day block), never just one.
+    const needed = Math.max(
+      Config.DEFAULTS.REST_DAYS_PER_WEEK,
+      Math.ceil((kept.length / 7) * Config.DEFAULTS.REST_DAYS_PER_WEEK)
+    );
     let restCount = kept.filter(d => d.sport === 'Rest').length;
     while (restCount < needed) {
       let idx = -1, best = Infinity;

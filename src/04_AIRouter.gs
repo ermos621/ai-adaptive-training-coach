@@ -42,24 +42,11 @@ const AIRouter = (() => {
 
     try {
       const buckets = { 1: [], 2: [], 3: [], 4: [] };
-      let pageToken = '';
-      let page = 0;
-
-      do {
-        const qs = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
-        const url = `${Config.DEFAULTS.GEMINI_API_BASE}/models?pageSize=100${qs}`;
-        const data = JSON.parse(Http.fetchWithRetry(url, { headers: { 'x-goog-api-key': apiKey } }, 2).getContentText());
-
-        (data.models || []).forEach(m => {
-          if (!(m.supportedGenerationMethods || []).includes('generateContent')) return;
-          const id = (m.name || '').replace(/^models\//, '');
-          const scored = scoreModelId(id);
-          if (scored) buckets[scored.tier].push({ id, ver: scored.ver, sub: scored.sub });
-        });
-
-        pageToken = data.nextPageToken || '';
-        page++;
-      } while (pageToken && page < 5);
+      // One model-list fetch serves both the full list and the Flash ranking.
+      listAvailableModels(apiKey).forEach(id => {
+        const scored = scoreModelId(id);
+        if (scored) buckets[scored.tier].push({ id, ver: scored.ver, sub: scored.sub });
+      });
 
       const sortDesc = arr => arr.sort((a, b) => (b.ver - a.ver) || (b.sub - a.sub));
       sortDesc(buckets[1]);
@@ -85,9 +72,57 @@ const AIRouter = (() => {
     return DEFAULT_FALLBACK_MODELS.slice();
   }
 
+  function modelVersion(id) {
+    const m = String(id || '').match(/^gemini-(\d+(?:\.\d+)?)-/i);
+    return m ? parseFloat(m[1]) : 0;
+  }
+
+  /**
+   * Infers the Gemini access tier from the models visible to this API key.
+   * The Gemini API does not expose a billing/subscription endpoint, so paid access
+   * is detected by the presence of Pro/premium models (e.g. *-pro, *-hydrogen, *-ultra).
+   * @param {string[]} models
+   * @returns {{plan: 'paid'|'free', label: string, premium: string[], autoModel: string|null}}
+   */
+  function classifyModelAccess(models) {
+    const list = Array.isArray(models) ? models : [];
+    const premium = list.filter(id => /pro|hydrogen|ultra/i.test(id));
+    const paid = premium.length > 0;
+    const sortedPremium = premium.slice().sort((a, b) => (modelVersion(b) - modelVersion(a)) || a.localeCompare(b));
+    let autoModel = null;
+    if (paid) {
+      autoModel = sortedPremium[0];
+    } else {
+      autoModel = list.find(id => /^gemini-flash-latest$/i.test(id))
+        || list.find(id => /flash/i.test(id) && !/lite/i.test(id))
+        || list.find(id => /flash/i.test(id))
+        || 'gemini-flash-latest';
+    }
+    return {
+      plan: paid ? 'paid' : 'free',
+      label: paid
+        ? 'Paid access (Pro/premium models are available to this Gemini key)'
+        : 'Free tier (only Flash / Flash-Lite models are available to this Gemini key)',
+      premium: sortedPremium,
+      autoModel: autoModel
+    };
+  }
+
   function resolveCandidateModels(apiKey, cfg) {
     const discovered = discoverLatestFlashModels(apiKey);
     if (!cfg.llmModel || cfg.llmModel === 'auto') {
+      // Auto uses the detected access tier: premium models first when available,
+      // then Flash models as fallback; free keys stay on free Flash.
+      try {
+        const access = classifyModelAccess(listAvailableModels(apiKey));
+        if (access.plan === 'paid') {
+          const list = access.premium.slice(0, 2);
+          discovered.forEach(m => { if (!list.includes(m)) list.push(m); });
+          return cfg.autoModelFallback ? list : [list[0]];
+        }
+      } catch (e) {
+        Logger.log('Model access detection warning (using Flash): ' + e.message);
+      }
       return cfg.autoModelFallback ? discovered : [discovered[0]];
     }
     if (!isValidModelId(cfg.llmModel)) throw new Error('The saved AI model id is invalid. Reload the model list and choose a model again.');
@@ -138,7 +173,10 @@ const AIRouter = (() => {
         (data.models || []).forEach(m => {
           if (!(m.supportedGenerationMethods || []).includes('generateContent')) return;
           const id = (m.name || '').replace(/^models\//, '');
-          if (id && isValidModelId(id) && !ids.includes(id)) ids.push(id);
+          if (!id || !isValidModelId(id) || ids.includes(id)) return;
+          // Chat/reasoning models only; skip image, audio, embedding and other non-chat endpoints.
+          if (/embedding|image|imagen|veo|tts|audio|live|robotics|computer|aqa/i.test(id)) return;
+          ids.push(id);
         });
         pageToken = data.nextPageToken || '';
         page++;
@@ -269,7 +307,7 @@ const AIRouter = (() => {
       '3) Never schedule two HARD days back-to-back. Keep at least 48h between high-intensity sessions of the SAME sport, and never place a HARD day adjacent to the weekly long session.',
       '4) One long session per week for the primary sport, progressive. It is KEY by duration but EASY by intensity unless the plan says race-pace work.',
       '5) Strength: 2x/week (full body or upper/lower split). Never put a heavy lower-body day the day before a long run/ride or a HARD run.',
-      '6) At least one full rest day every 7 days, and never more than 6 consecutive training days.',
+      '6) Include at least TWO full rest days every 7 days (more if the athlete asks for it). Never schedule more than 3 consecutive running days, and never more than 5 consecutive training days.',
       '7) Multisport: when seasonContext.primarySport is "Multisport" (triathlon), include 2-3 swims, 2 rides, 2-3 runs and one BRICK session (bike immediately followed by a short run) per week, matching nextRace.type distance demands.',
       '8) Respect seasonContext.phase: BASE_BUILD = aerobic volume; PEAK_SPECIFICITY = race-specific work; TAPER = cut volume 25-50% and keep only brief race-pace touches (no HARD in the last 3 days); POST_RACE_RECOVERY / POST_ULTRA_OR_MARATHON_RECOVERY = z1/mobility only, max 60 min, no HARD.',
       '9) When seasonContext.raceWeek is true: introduce no new stimuli, keep sessions short and easy except one activation day, and do not schedule the race itself.',
@@ -312,6 +350,7 @@ const AIRouter = (() => {
       'You are an elite adaptive multisport coach managing the next 7 days on the "Training" calendar.',
       'Rules:',
       '1) Never cram missed SUPPORT workouts. 2) Keep 80/20: never add hard work to compensate for missed easy volume.',
+      '1b) Protect rest: do not schedule work on rest days, keep at least two full rest days in the next 7 days, and never create more than 3 consecutive running days or 5 consecutive training days.',
       '3) Never move, add or create HARD work within 3 days before a race, and never move or delete a locked [RACE]/[LOCKED] event.',
       '4) If an illness flag is present ([SICK] in the trigger reasons), remove HARD work for at least 3 days and keep sessions easy and short.',
       '5) Respect seasonContext.phase, loadMetrics (ACWR, ACWR-EWMA, monotony, strain) and readiness. High monotony means add variety, not more volume.',
@@ -346,5 +385,5 @@ const AIRouter = (() => {
     return invokeJson(apiKey, cfg, prompt, payload, schema, opts);
   }
 
-  return { resolveCandidateModels, isValidModelId, clearModelCache, listAvailableModels, enhanceProfileText, generatePlan, adjustPlan, DEFAULT_FALLBACK_MODELS };
+  return { resolveCandidateModels, classifyModelAccess, isValidModelId, clearModelCache, listAvailableModels, enhanceProfileText, generatePlan, adjustPlan, DEFAULT_FALLBACK_MODELS };
 })();

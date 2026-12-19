@@ -269,6 +269,22 @@
     .model-bar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;
     }
+    .activity-row {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+    .activity-row:last-child { border-bottom: 0; }
+    .activity-main { min-width: 0; flex: 1; }
+    .activity-stats {
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px;
+      color: var(--muted); font-size: 0.82rem;
+    }
+    .activity-stats span { white-space: nowrap; }
+    .activity-stats strong { color: var(--text); }
+    @media (max-width: 700px) {
+      .activity-row { flex-direction: column; gap: 8px; }
+      .activity-stats { justify-content: flex-start; }
+    }
 
     /* Forms */
     label, .field-label {
@@ -464,6 +480,7 @@
               <button class="btn btn-secondary js-action" onclick="runAction(this, 'uiVerifySetup', 'Checking your connections and settings...')">Check my setup</button>
               <button class="btn btn-secondary js-action" onclick="runAction(this, 'uiRunSelfTests', 'Running self-tests...')">Run self-tests</button>
               <button class="btn btn-secondary js-action" onclick="runDiagnostics(this)">Show diagnostics</button>
+              <button class="btn btn-secondary js-action" onclick="openStravaData()">Check Strava data</button>
             </div>
             <div class="btn-row">
               <button class="btn btn-danger js-action" onclick="clearUnlocked(this)">Clear unlocked training plan</button>
@@ -571,7 +588,8 @@
             <button type="button" class="btn btn-secondary btn-small" onclick="loadAvailableModels(this, true)">Load available models</button>
             <span class="muted small" id="modelsStatus" role="status">Models are loaded from your Gemini account.</span>
           </div>
-          <p class="field-hint">Auto picks the newest free Flash model. Loading fetches every model your API key can use, including paid tiers.</p>
+          <p class="field-hint" id="planNote" role="status">Load models to detect your Google Gemini access tier and Auto choice.</p>
+          <p class="field-hint">Auto uses the best model available for your access tier: free &rarr; newest Flash; paid &rarr; premium model, with Flash fallback. The Gemini API has no billing endpoint, so the tier is inferred from the models visible to your API key.</p>
           <div class="checkline"><input type="checkbox" id="profFallback"><label for="profFallback">Use another free model if the daily limit is reached</label></div>
           <div class="checkline"><input type="checkbox" id="profNutrition"><label for="profNutrition">Include food and calorie suggestions in my workouts</label></div>
           <div class="checkline"><input type="checkbox" id="profEmail"><label for="profEmail">Email me when my plan changes</label></div>
@@ -624,6 +642,16 @@
             <button class="btn btn-primary js-action" onclick="finishStravaConnect(this)">Connect Strava</button>
           </div>
         </div>
+
+        <div class="card">
+          <h2>3. Check Strava data</h2>
+          <p class="section-intro">Confirm the coach is receiving your activities. This shows the same last-7-days data the nightly check uses.</p>
+          <div class="btn-row" style="margin-top:0">
+            <button class="btn btn-secondary js-action" onclick="loadStravaActivities(this, true)">Check Strava data</button>
+          </div>
+          <p class="muted small" id="stravaDataStatus" role="status">Not checked yet.</p>
+          <div id="stravaActivities"></div>
+        </div>
       </div>
     </main>
 
@@ -643,6 +671,9 @@
     let STATE = null;
     let MODELS = [];
     let MODELS_LOADED = false;
+    let MODEL_PLAN = null;
+    let AUTO_MODEL = '';
+    let STRAVA_DATA_LOADED = false;
 
     const CONFIRMATIONS = {
       hevy: 'Remove the Hevy Pro API key? Free Hevy via Strava will keep working.',
@@ -755,6 +786,15 @@
       if (!s.secretsSet.gemini) {
         MODELS = [];
         MODELS_LOADED = false;
+        MODEL_PLAN = null;
+        AUTO_MODEL = '';
+      }
+      if (!s.secretsSet.stravaConnected) {
+        STRAVA_DATA_LOADED = false;
+        const list = document.getElementById('stravaActivities');
+        if (list) list.innerHTML = '';
+        const status = document.getElementById('stravaDataStatus');
+        if (status) status.textContent = 'Connect Strava to check your last 7 days.';
       }
       document.getElementById('calNameSpan').textContent = s.calendarName;
       document.getElementById('versionLine').textContent = 'v' + (s.appVersion || '?') + ' (schema ' + (s.schemaVersion || 0) + ')';
@@ -794,6 +834,7 @@
       renderRaces(s.races || []);
       renderProfile(s);
       renderKeyPlaceholders(s);
+      renderPlanNote();
 
       if (s.secretsSet.gemini && !MODELS_LOADED) {
         MODELS_LOADED = true;
@@ -802,6 +843,7 @@
         const status = document.getElementById('modelsStatus');
         if (status) status.textContent = 'Add a Gemini key in API Connections, then load models.';
       }
+      if (document.getElementById('tab-keys').classList.contains('active')) ensureStravaDataLoaded();
     }
 
     function renderTimeZone(s) {
@@ -924,7 +966,10 @@
       const sel = document.getElementById('profModel');
       if (!sel) return;
       const wanted = selected || sel.value || 'auto';
-      sel.innerHTML = '<option value="auto">Auto — newest free Gemini Flash (recommended)</option>';
+      const autoText = AUTO_MODEL
+        ? 'Auto — best available for your access (' + AUTO_MODEL + ')'
+        : 'Auto — newest free Gemini Flash (recommended)';
+      sel.innerHTML = '<option value="auto">' + escapeHtml(autoText) + '</option>';
       (models || []).forEach(id => {
         if (id && id !== 'auto' && !Array.prototype.some.call(sel.options, o => o.value === id)) {
           sel.add(new Option(id, id));
@@ -945,20 +990,46 @@
       }
       setBusy(btn, true);
       if (status) status.textContent = 'Loading models from your Gemini account…';
+      const loadingNote = document.getElementById('planNote');
+      if (loadingNote) loadingNote.textContent = 'Checking which models your Gemini key can access...';
       google.script.run
         .withSuccessHandler(res => {
           setBusy(btn, false);
           MODELS = (res && res.models) || [];
+          MODEL_PLAN = {
+            plan: (res && res.plan) || 'free',
+            label: (res && res.planLabel) || 'Unknown access tier',
+            autoModel: (res && res.autoModel) || ''
+          };
+          AUTO_MODEL = MODEL_PLAN.autoModel || '';
           renderModelOptions(MODELS, (STATE && STATE.profile && STATE.profile.llmModel) || 'auto');
+          renderPlanNote();
           if (status) status.textContent = MODELS.length + ' model(s) available to your API key.';
           if (btn) showToast('Model list updated.');
         })
         .withFailureHandler(err => {
           setBusy(btn, false);
           if (status) status.textContent = 'Could not load models. Check your Gemini key and connection.';
+          const note = document.getElementById('planNote');
+          if (note) note.textContent = 'Could not detect Google Gemini access. Check your key, then load models again.';
           showToast(err && err.message ? err.message : String(err), true);
         })
         .uiGetAvailableModels(!!force);
+    }
+
+    function renderPlanNote() {
+      const note = document.getElementById('planNote');
+      if (!note) return;
+      if (MODEL_PLAN) {
+        note.textContent = 'Google Gemini access detected: ' + MODEL_PLAN.label +
+          ' Auto will use ' + (MODEL_PLAN.autoModel || 'the newest Flash model') + '.';
+      } else if (!STATE || !STATE.secretsSet.gemini) {
+        note.textContent = 'Add a Gemini key, then load models to detect your access tier and Auto choice.';
+      } else if (MODELS_LOADED) {
+        note.textContent = 'Loading models to detect your Google Gemini access tier...';
+      } else {
+        note.textContent = 'Load models to detect your Google Gemini access tier and Auto choice.';
+      }
     }
 
     function enhanceField(field, btn) {
@@ -1117,6 +1188,7 @@
 
     function saveKeys(btn) {
       const geminiChanged = !!document.getElementById('keyGemini').value.trim();
+      const stravaChanged = !!(document.getElementById('keyStravaId').value.trim() || document.getElementById('keyStravaSecret').value.trim());
       const keys = {
         geminiKey: document.getElementById('keyGemini').value,
         stravaClientId: document.getElementById('keyStravaId').value,
@@ -1126,7 +1198,8 @@
       callServer('uiSaveApiKeys', [keys], btn, msg => {
         showToast(msg);
         ['keyGemini', 'keyStravaId', 'keyStravaSecret', 'keyHevy'].forEach(id => { document.getElementById(id).value = ''; });
-        if (geminiChanged) { MODELS = []; MODELS_LOADED = false; }
+        if (geminiChanged) { MODELS = []; MODELS_LOADED = false; MODEL_PLAN = null; AUTO_MODEL = ''; }
+        if (stravaChanged) { STRAVA_DATA_LOADED = false; }
         loadState();
       });
     }
@@ -1170,6 +1243,75 @@
         if (!skipFocus) btn.focus();
       }
       try { sessionStorage.setItem('coachTab', id); } catch (e) {}
+      if (id === 'keys') ensureStravaDataLoaded();
+    }
+
+    function ensureStravaDataLoaded() {
+      if (STATE && STATE.secretsSet.stravaConnected && !STRAVA_DATA_LOADED) {
+        STRAVA_DATA_LOADED = true;
+        loadStravaActivities(null, false);
+      }
+    }
+
+    function openStravaData() {
+      switchTab('keys', document.getElementById('tabbtn-keys'));
+    }
+
+    function loadStravaActivities(btn, force) {
+      const status = document.getElementById('stravaDataStatus');
+      const list = document.getElementById('stravaActivities');
+      if (!STATE || !STATE.secretsSet.stravaConnected) {
+        if (status) status.textContent = 'Connect Strava first, then check your data.';
+        showToast('Connect Strava first.', true);
+        return;
+      }
+      STRAVA_DATA_LOADED = true;
+      setBusy(btn, true);
+      if (status) status.textContent = 'Checking Strava for the last 7 days…';
+      google.script.run
+        .withSuccessHandler(data => {
+          setBusy(btn, false);
+          renderStravaActivities(data);
+          if (btn) showToast('Strava data checked.');
+        })
+        .withFailureHandler(err => {
+          setBusy(btn, false);
+          if (status) status.textContent = 'Could not load Strava data. Check your Strava connection and try again.';
+          if (list) list.innerHTML = '';
+          showToast(err && err.message ? err.message : String(err), true);
+        })
+        .uiGetRecentActivities(!!force);
+    }
+
+    function renderStravaActivities(data) {
+      const status = document.getElementById('stravaDataStatus');
+      const list = document.getElementById('stravaActivities');
+      if (!status || !list) return;
+      const items = (data && data.activities) || [];
+      const totals = (data && data.totals) || { km: 0, min: 0, load: 0 };
+      const when = data && data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : 'just now';
+      status.textContent = 'Checked ' + when + ': ' + items.length + ' activit' + (items.length === 1 ? 'y' : 'ies') +
+        ' · ' + (totals.km || 0) + ' km · ' + (totals.min || 0) + ' min · load ' + (totals.load || 0) + '.';
+      if (!items.length) {
+        list.innerHTML = '<p class="muted">No activities returned for the last 7 days. If you trained, open Strava to confirm the activity synced, then check again.</p>';
+        return;
+      }
+      const sourceName = src => src === 'hevy' ? 'Hevy' : (src === 'strava-hevy' ? 'Strava + Hevy' : 'Strava');
+      list.innerHTML = items.map(a => {
+        const parts = [];
+        if (a.km) parts.push('<span><strong>' + escapeHtml(String(a.km)) + '</strong> km</span>');
+        if (a.min) parts.push('<span><strong>' + escapeHtml(String(a.min)) + '</strong> min</span>');
+        if (a.avgHR) parts.push('<span><strong>' + escapeHtml(String(a.avgHR)) + '</strong> bpm</span>');
+        if (a.sets) parts.push('<span><strong>' + escapeHtml(String(a.sets)) + '</strong> sets</span>');
+        if (a.rpe) parts.push('<span>RPE <strong>' + escapeHtml(String(a.rpe)) + '</strong></span>');
+        parts.push('<span>Load <strong>' + escapeHtml(String(a.load || 0)) + '</strong></span>');
+        return '<div class="activity-row"><div class="activity-main">' +
+          '<div class="event-top"><span class="pill">' + escapeHtml(a.sport || 'Workout') + '</span>' +
+          '<span class="muted small">' + escapeHtml(sourceName(a.source)) + '</span></div>' +
+          '<div class="event-title">' + escapeHtml(a.name || 'Workout') + '</div>' +
+          '<div class="muted small">' + escapeHtml(friendlyDate(a.date)) + '</div>' +
+          '</div><div class="activity-stats">' + parts.join('') + '</div></div>';
+      }).join('');
     }
 
     document.addEventListener('keydown', e => {

@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-19
+Strava data visibility, safer rest defaults and subscription-aware Auto model selection.
+
+### Added
+- **API Connections → 3. Check Strava data** card (also a **Check Strava data** shortcut under
+  Dashboard → More coach tools). `uiGetRecentActivities()` fetches the real last-7-days activities
+  from Strava/Hevy and lists date, sport, name, source, km, minutes, HR/sets/RPE and coach load,
+  with totals. Cached 10 minutes; shows the timestamp, or a clear empty/error state. This is the
+  same data the nightly gatekeeper uses, so it confirms syncing directly.
+- **Auto uses the detected Google Gemini access tier.** After loading models, the Profile tab
+  shows *“Google Gemini access detected: …”* and which model Auto will use. Paid keys (Pro/
+  premium models visible) get premium-first Auto candidates with Flash fallback; free keys stay
+  on the newest free Flash. The label is explicit that Gemini exposes no billing endpoint, so
+  access is **inferred** from the models visible to the API key. Auto option text reflects the
+  chosen model.
+- **Safer training defaults:** at least **2 full rest days per 7** (4 per 14), no more than **3
+  consecutive running days**, no more than **5 consecutive training days**, and the default
+  schedule preference is now 4–5 training days per week. Guardrails are enforced in code and
+  stated in the planning/adjustment prompts.
+
+### Changed
+- `listAvailableModels()` now excludes non-chat endpoints (image/audio/embedding/live/robotics
+  etc.); `Auto`/plan detection share the same fetched list (no duplicate `/models` fetch).
+- Strava/Hevy activity cache clears when Strava keys change, Strava connects, or Strava is
+  removed.
+- Version 1.5.0; 20 Node test suites (new Strava-activity endpoint, paid/free Auto detection,
+  rest-day/run-streak guardrails).
+
+### Note
+- The previous audit’s “Auto excludes premium models” rule is intentionally superseded: the
+  user asked Auto to choose by Google subscription/access tier. Security properties (owner
+  guard, model-ID validation, URL encoding, cache isolation) are unchanged.
+
 ## [1.4.1] - 2026-12-14
 Security audit fixes. Full findings and residual notes: [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md).
 

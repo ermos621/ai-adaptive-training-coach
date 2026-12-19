@@ -449,7 +449,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.4.1');
+    assert.strictEqual(state.appVersion, '1.5.0');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -782,11 +782,31 @@ function runSuite() {
     assert.strictEqual(ids.includes('text-embedding-004'), false, 'embedding-only model should be excluded');
     assert.strictEqual(ids[0], 'gemini-flash-latest', 'free Flash should be listed first');
     const autoCandidates = vm.runInContext("AIRouter.resolveCandidateModels('gkey', { llmModel: 'auto', autoModelFallback: true })", sandbox);
-    assert.strictEqual(autoCandidates.includes('gemini-4-hydrogen'), false, 'Auto must not choose a non-Flash premium model');
+    assert.strictEqual(autoCandidates[0], 'gemini-4-hydrogen', 'Auto should use the newest premium model when paid access is detected');
     assert.ok(autoCandidates.includes('gemini-flash-latest'));
 
     const api = vm.runInContext('uiGetAvailableModels(true)', sandbox);
     assert.ok(Array.isArray(api.models) && api.models.includes('gemini-3.5-pro'), 'endpoint should return fetched models');
+    assert.strictEqual(api.plan, 'paid', 'plan detection should be paid when premium models are present');
+    assert.strictEqual(api.autoModel, 'gemini-4-hydrogen');
+
+    // Free-only key: Auto stays on Flash and the detected tier is free.
+    const freeEnv = createMockEnv();
+    seedKeys(freeEnv.propsStore);
+    freeEnv.setFetchRouter((url) => {
+      if (url.includes('/v1beta/models?')) {
+        return { status: 200, body: { models: [
+          { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-flash-lite-latest', supportedGenerationMethods: ['generateContent'] }
+        ] } };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    const freeApi = vm.runInContext('uiGetAvailableModels(true)', freeEnv.sandbox);
+    assert.strictEqual(freeApi.plan, 'free');
+    assert.strictEqual(freeApi.autoModel, 'gemini-flash-latest');
+    const freeAuto = vm.runInContext("AIRouter.resolveCandidateModels('gkey', { llmModel: 'auto', autoModelFallback: true })", freeEnv.sandbox);
+    assert.strictEqual(freeAuto[0], 'gemini-flash-latest');
   });
 
   test('17. uiEnhanceProfileText() rewrites notes with the selected model and validates input', () => {
@@ -873,6 +893,39 @@ function runSuite() {
     vm.runInContext("uiSaveApiKeys({ geminiKey: 'AIzaSyA12345678901234567890' })", sandbox);
     vm.runInContext("AIRouter.listAvailableModels('gkey', {})", sandbox);
     assert.ok(fetchCalls.length > afterFirst, 'saving a new Gemini key must invalidate the model cache');
+  });
+
+  test('20. uiGetRecentActivities() returns last-7-days Strava activities with stats', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore } = env;
+    seedKeys(propsStore);
+    const yesterday = new Date(Date.now() - 86400000).toISOString();
+    env.setFetchRouter((url) => {
+      if (url.includes('strava.com/oauth/token')) {
+        return { status: 200, body: { access_token: 'acc_123', expires_in: 21600 } };
+      }
+      if (url.includes('/athlete/activities')) {
+        return { status: 200, body: [
+          { id: 1, name: 'Morning Easy', sport_type: 'Run', start_date: yesterday, moving_time: 1800, elapsed_time: 1800, distance: 5000, average_heartrate: 132 },
+          { id: 2, name: 'Evening Ride', sport_type: 'Ride', start_date: yesterday, moving_time: 3600, elapsed_time: 3600, distance: 20000, average_heartrate: 140 }
+        ] };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const res = vm.runInContext('uiGetRecentActivities(true)', sandbox);
+    assert.strictEqual(res.count, 2, 'should return both Strava activities');
+    assert.strictEqual(res.activities[0].sport, 'Run');
+    assert.strictEqual(res.activities[0].km, 5);
+    assert.strictEqual(res.activities[0].min, 30);
+    assert.strictEqual(res.activities[0].avgHR, 132);
+    assert.ok(res.activities[0].load > 0, 'load should be calculated');
+    assert.strictEqual(res.totals.km, 25);
+    assert.ok(typeof res.fetchedAt === 'string' && res.fetchedAt.length > 0);
+    assertNoDateObjects(res);
+
+    propsStore.delete('STRAVA_REFRESH_TOKEN');
+    assert.throws(() => vm.runInContext('uiGetRecentActivities(true)', sandbox), /Connect Strava first/);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

@@ -52,6 +52,11 @@ available/authorised; this is a code review, not a formal certification.
   out of scope.
 - Report vulnerabilities per [`SECURITY.md`](../SECURITY.md).
 
+**Post-audit change (v1.5.0):** per user request, `Auto` now selects a premium model when paid
+Gemini access is detected (with Flash fallback) instead of staying Flash-only. The paid/free
+label is inferred from the models visible to the API key because Gemini exposes no billing
+endpoint. This supersedes the v1.4.1 “Auto excludes premium” row; all other fixes remain.
+
 ## Verification
 
 ```

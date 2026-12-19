@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.4.1` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.5.0` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -276,7 +276,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.4.1`
+   - **Description:** `v1.5.0`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -366,9 +366,9 @@ This is a one-time, three-part dance. Read all three parts before starting.
 1. Click the **Dashboard** tab.
 2. **Optional but recommended:** open **Athlete Profile & AI** and fill in:
    - **Your training goals** (e.g. "Hybrid endurance + strength build"). Rough notes are fine — press **Improve with AI** to expand them into a clearer, coach-friendly prompt; review and edit, then save.
-   - **Your usual weekly schedule** (e.g. "Mon–Sat mornings, Sun long run, Fri rest"). **Improve with AI** adds days, times, long-session day, rest days and constraints you mention.
+   - **Your usual weekly schedule** (e.g. "weekday mornings, long run Sunday, rest Monday and Friday"). **Improve with AI** adds days, times, long-session day, rest days and constraints you mention.
    - **Max HR (bpm)**, **Resting HR (bpm)**, **Cycling FTP (Watts, optional)**
-   - **AI model:** leave on **Auto** (newest free Gemini Flash). To choose another model, press **Load available models** — it fetches every model your Gemini API key can use (including paid Pro/premium tiers) from your account and lists them in the dropdown.
+   - **AI model:** leave on **Auto** — it picks the best model for your detected access tier (free: newest Flash; paid: premium model with Flash fallback) and shows the detected tier underneath. Press **Load available models** to fetch every chat model your Gemini API key can use, then choose manually if you prefer.
    - Keep **Auto-fallback** ticked, and tick **Email me a short summary** if you want digests
    - Click **Save my profile**
 3. **Optional:** open **Season & Races** and add a goal race (A or B priority). Races lock `[RACE]` days and switch the coach into Base → Specificity → Taper → Post-Race phases.
@@ -402,9 +402,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.4.1 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.5.0 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.4.1)" |
+| 3 | Self-tests | Dashboard → **Run self-tests** | "All built-in unit self-tests passed (v1.5.0)" |
 | 4 | APIs | Dashboard → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
@@ -412,7 +412,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
-| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.4.1 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
+| 11 | Diagnostics | Dashboard → **Show diagnostics** | `v1.5.0 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -468,7 +468,7 @@ You normally do **nothing** — just train and let Strava sync.
 | "Strava is not connected" / 401 | Refresh token missing or revoked | **API Connections → Clear Strava**, then reconnect (Step 8). |
 | "Strava did not grant activity access" | Activity permission not ticked | Re-authorise and accept it. |
 | Strava rejects the app / API page unavailable | Strava may require an active subscription for API apps | Check your Strava subscription; the coach cannot work without API access. |
-| No workouts found | Strava activities are private to your app? No — the app reads **your own** activities | Make sure the activities are in the last 7 days and have a start time; check **Check my setup**. |
+| No workouts found | Strava activities are private to your app? No — the app reads **your own** activities | Make sure the activities are in the last 7 days and have a start time; open **API Connections → Check Strava data** to see exactly what the coach fetched. |
 | Free Hevy sets/RPE not detected | Hevy → Strava sync off | In the Hevy app: **Settings → Sync to Strava** on. Leave the Hevy key blank. |
 
 ### AI / Gemini
@@ -661,7 +661,7 @@ Strava / Hevy Pro ──► Load engine (TSS · HR-TRIMP · Strength RPE)
 - **Time-aware:** before 17:00 it evaluates yesterday (late watch syncs), after 17:00 it evaluates today.
 - **Season-aware:** Base → Build → Peak → Taper → Post-Race, driven by the races you add. Taper length scales with race type (5K → ultra/triathlon), and race week is protected from AI edits.
 - **Multisport-correct:** planned vs actual is compared **per sport**, so a long ride can never hide a missed run. Triathlon plans get swim/bike/run/brick sessions.
-- **Science-backed guardrails, enforced in code:** 80/20 intensity distribution, ≤3 hard sessions/week, ≥48 h between same-sport hard work, +15% weekly load ceiling, rest day every 7 days, long-session caps, and no hard work in the last 3 days before a race.
+- **Science-backed guardrails, enforced in code:** 80/20 intensity distribution, ≤3 hard sessions/week, ≥48 h between same-sport hard work, +15% weekly load ceiling, **≥2 full rest days per 7**, **≤3 consecutive running days**, **≤5 consecutive training days**, long-session caps, and no hard work in the last 3 days before a race.
 - **Zones from your own data:** Karvonen HR zones and Coggan power zones are computed from your max/resting HR and FTP, then prescribed exactly.
 - **Illness-aware:** `[SICK]` blocks hard sessions for 3 days regardless of what the AI proposes.
 - **Self-healing:** the model router discovers available free Gemini models, falls back across them, and reports failures instead of silently skipping.
@@ -709,7 +709,7 @@ docs/                     # user guide, coaching review, update guide, audit
 ### Commands
 
 ```bash
-node tests/run-tests.js        # 19 suites: unit, integration, security, models, timezone
+node tests/run-tests.js        # 20 suites: unit, integration, security, models, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
 node tests/check-ui-theme.js   # light/dark contrast, 5-stage text bar, hero photo, a11y contract
 node tests/check-code-quality.js # syntax, headers/comments, unique GAS globals, guarded endpoints
@@ -733,7 +733,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.4.1"
+clasp deploy --description "v1.5.0"
 ```
 
 Or run the installer non-interactively after the first sign-in:
@@ -754,7 +754,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Day-to-day operating manual: every Script Property explained, power tips, troubleshooting reference |
 | [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | Visual direction, accessibility research, typography/colour decisions and photo credit |
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | Where to edit prompts/models/endpoints, quality rules and safe manual-edit checklist |
-| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.4.1) |
+| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.5.0) |
 | [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |

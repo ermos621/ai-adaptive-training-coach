@@ -196,6 +196,7 @@ function uiSaveApiKeys(keys) {
   }
   if (stravaId) props.setProperty('STRAVA_CLIENT_ID', stravaId);
   if (stravaSecret) props.setProperty('STRAVA_CLIENT_SECRET', stravaSecret);
+  if (stravaId || stravaSecret) clearRecentActivitiesCache_();
   if (hevy) props.setProperty('HEVY_API_KEY', hevy);
   return 'API keys saved to your private script properties.';
 }
@@ -223,6 +224,7 @@ function uiClearStrava() {
   props.deleteProperty('STRAVA_CONNECTED_AT');
   props.deleteProperty('STRAVA_OAUTH_STATE');
   Providers.resetStravaTokenCache(props);
+  clearRecentActivitiesCache_();
   return 'Strava connection removed (client id, secret and refresh token deleted).';
 }
 
@@ -270,7 +272,81 @@ function uiGetAvailableModels(refresh) {
   const props = PropertiesService.getScriptProperties();
   const apiKey = props.getProperty('GEMINI_API_KEY');
   if (!apiKey) throw new Error('Save your Gemini API key in API Connections first, then load models.');
-  return { models: AIRouter.listAvailableModels(apiKey, { refresh: !!refresh }) };
+  const models = AIRouter.listAvailableModels(apiKey, { refresh: !!refresh });
+  const access = AIRouter.classifyModelAccess(models);
+  return {
+    models: models,
+    plan: access.plan,
+    planLabel: access.label,
+    autoModel: access.autoModel
+  };
+}
+
+/**
+ * Last 7 days of activities the coach actually received from Strava/Hevy, with stats.
+ * This is the data the nightly gatekeeper uses; exposed so users can confirm syncing.
+ * Cached for 10 minutes; pass refresh=true to fetch again.
+ * @param {boolean} [refresh]
+ * @returns {{fetchedAt:string, days:number, count:number, activities:Object[], sportVolume:Object, totals:Object}}
+ */
+function uiGetRecentActivities(refresh) {
+  Auth.assertOwner();
+  const props = PropertiesService.getScriptProperties();
+  const cfg = Config.get();
+  if (!props.getProperty('STRAVA_REFRESH_TOKEN')) {
+    throw new Error('Connect Strava first, then check your data.');
+  }
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'RECENT_ACTIVITIES_V1';
+  if (!refresh) {
+    try {
+      const hit = cache.get(cacheKey);
+      if (hit) return JSON.parse(hit);
+    } catch (_) {}
+  }
+
+  const now = new Date();
+  const since = new Date(now.getTime() - 7 * 86400000);
+  const acts = Providers.fetchAllActivities(since, now, { props: props, cfg: cfg });
+  const tz = Session.getScriptTimeZone();
+  let totalKm = 0, totalMin = 0, totalLoad = 0;
+  const activities = acts
+    .filter(a => a && a.startMs)
+    .sort((a, b) => b.startMs - a.startMs)
+    .map(a => {
+      const km = Number(a.km) || 0;
+      const min = Number(a.min) || 0;
+      const load = Math.round(Number(a.load) || 0);
+      totalKm += km; totalMin += min; totalLoad += load;
+      return {
+        date: DateUtil.format(new Date(a.startMs), tz),
+        name: String(a.name || 'Workout'),
+        sport: String(a.sport || a.type || 'Workout'),
+        source: String(a.source || 'strava'),
+        km: +km.toFixed(1),
+        min: min,
+        avgHR: a.avgHR || null,
+        load: load,
+        sets: a.totalSets || null,
+        rpe: a.avgRpe || null
+      };
+    });
+
+  const out = {
+    fetchedAt: new Date().toISOString(),
+    days: 7,
+    count: activities.length,
+    activities: activities,
+    sportVolume: Providers.summarizeSportVolume(acts),
+    totals: { km: +totalKm.toFixed(1), min: totalMin, load: totalLoad }
+  };
+  try { cache.put(cacheKey, JSON.stringify(out), 600); } catch (_) {}
+  return out;
+}
+
+/** Drop the 10-minute activity cache after Strava credentials/connection change. */
+function clearRecentActivitiesCache_() {
+  try { CacheService.getScriptCache().remove('RECENT_ACTIVITIES_V1'); } catch (_) {}
 }
 
 /**
@@ -324,6 +400,7 @@ function uiConnectStrava(redirectUrlOrCode) {
     throw new Error('Paste the full redirected localhost URL — it must include both state and code.');
   }
   exchangeStravaCode(parsed.code, parsed.state);
+  clearRecentActivitiesCache_();
   return 'Strava connected. Refresh token saved.';
 }
 

@@ -330,7 +330,11 @@ function runSelfTests() {
   const w1 = grown.slice(0, 7).filter(d => d.sport !== 'Rest').reduce((s, d) => s + d.durationMin, 0);
   const w2 = grown.slice(7).filter(d => d.sport !== 'Rest').reduce((s, d) => s + d.durationMin, 0);
   assert(w2 <= w1 * 1.15 + 10, 'weekly progression above 15% was not clamped (' + w1 + ' -> ' + w2 + ')');
-  assert(grown.filter(d => d.sport === 'Rest').length >= 2, 'rest days missing after validation');
+  assert(grown.filter(d => d.sport === 'Rest').length >= 4, 'rest days missing after validation (need 2 per week)');
+  for (let i = 0; i <= grown.length - 4; i++) {
+    assert(!(grown[i].sport === 'Run' && grown[i + 1].sport === 'Run' && grown[i + 2].sport === 'Run' && grown[i + 3].sport === 'Run'),
+      'no more than 3 consecutive running days allowed');
+  }
 
   // 21. 80/20: hard-heavy plans are rebalanced towards easy volume
   const hardHeavy = [];

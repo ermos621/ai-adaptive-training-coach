@@ -34,7 +34,7 @@ meets that definition. Section 5 lists what it still cannot do, honestly.
 | Illness / fatigue handling | 4 | 10 | `[SICK]` now blocks HARD work server-side for 3 days, regardless of what the model proposes |
 | Strength placement | 5 | 9 | Prompt forbids heavy lower-body work before long/HARD sessions; not structurally enforced (single-session model) |
 | Multisport specificity | 5 | 9 | `primarySport`, triathlon swim/bike/run/brick guidance, race-type taper; two-a-days remain unsupported (template constraint) |
-| Safety guardrails | 8 | 10 | Same-sport 48 h hard spacing, ≤3 hard days/week, long-session caps and no consecutive long days, ≥1 rest day/7, ≤6 consecutive training days |
+| Safety guardrails | 8 | 10 | Same-sport 48 h hard spacing, ≤3 hard days/week, long-session caps and no consecutive long days, ≥2 rest days/7, ≤3 consecutive running days, ≤5 consecutive training days |
 | Explainability | 6 | 10 | Dashboard: per-sport 7-day volume, EWMA, monotony, strain, zone table; diagnostics unchanged |
 
 ## 2. Template element coverage
@@ -106,7 +106,7 @@ meets that definition. Section 5 lists what it still cannot do, honestly.
 ## 6. Verification
 
 ```
-node tests/run-tests.js        # 19 suites, all passing in UTC / Tokyo / Los Angeles
+node tests/run-tests.js        # 20 suites, all passing in UTC / Tokyo / Los Angeles
 node tests/check-ui-syntax.js  # inline UI JS + a11y contract
 node tests/check-docs.js       # documentation links/anchors/sections
 node tests/secret-scan.js      # no committed secrets

@@ -10,7 +10,7 @@ scripts after delivery.
 node tests/check-code-quality.js # syntax, headers/comments, unique globals, guarded endpoints
 node tests/check-ui-syntax.js    # inline UI JS + baseline a11y contract
 node tests/check-ui-theme.js     # light/dark contrast, 5-stage text bar, hero photo, a11y
-node tests/run-tests.js          # 19 suites: coaching, auth, AI fallback, models, enhance
+node tests/run-tests.js          # 20 suites: coaching, auth, AI fallback, models, enhance
 node tests/check-docs.js         # docs links/anchors/required sections
 node tests/check-installers.js   # installer syntax/safety
 node tests/secret-scan.js        # no committed key-shaped strings
@@ -52,10 +52,11 @@ the response schemas in sync with the fields the code reads. AI output is always
 
 ### Changing the model list
 Do **not** hardcode a model list. `AIRouter.listAvailableModels()` reads Gemini `/models` and
-returns every `generateContent` model (including paid tiers); `uiGetAvailableModels()` exposes it
-to the Profile tab. `Auto` uses `discoverLatestFlashModels()` (free Flash first). Selected model
-is stored in `LLM_MODEL` and called first by `resolveCandidateModels`; auto-fallback fills in the
-discovered Flash models.
+returns every chat `generateContent` model (including paid tiers); `uiGetAvailableModels()` exposes
+it to the Profile tab with the inferred access tier (`classifyModelAccess`). `Auto` uses premium
+models first when paid access is detected, otherwise the newest free Flash (`discoverLatestFlashModels`),
+with Flash fallback. Gemini exposes no billing endpoint, so paid/free is inferred from model
+visibility. Selected model is stored in `LLM_MODEL` and called first by `resolveCandidateModels`.
 
 ### Adding a new web endpoint
 1. Add `function uiSomething(...)` to `src/07_WebApp.gs`.
