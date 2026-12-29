@@ -64,7 +64,7 @@ regression pass, not a formal security certification (see [`SECURITY_AUDIT.md`](
 ## Verification commands
 
 ```bash
-node tests/run-tests.js          # 29 suites
+node tests/run-tests.js          # 30 suites
 node tests/check-ui-syntax.js
 node tests/check-ui-theme.js
 node tests/check-code-quality.js

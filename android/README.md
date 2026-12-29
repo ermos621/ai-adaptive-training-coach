@@ -23,7 +23,8 @@ Google session, and keeps the app tiny.
 ## Get the APK
 
 1. **Download from CI (recommended):** GitHub → **Actions → Android APK → latest run →
-   Artifacts → `ai-coach-android-debug`**.
+   Artifacts → `ai-coach-android-debug`**. A prebuilt generic 1.1.0 APK is also in
+   [`dist/ai-coach-android-1.1.0.apk`](../dist/ai-coach-android-1.1.0.apk).
 2. **Build locally:**
    ```bash
    cd android

@@ -102,10 +102,10 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 
 ```bash
 git fetch --tags
-git checkout v1.10.0
+git checkout v1.10.2
 clasp push            # pushes src/ into the project referenced by .clasp.json
-clasp version "v1.10.0"
-clasp deploy --description "v1.10.0"
+clasp version "v1.10.2"
+clasp deploy --description "v1.10.2"
 ```
 
 Then open the web app and follow the manual steps above.

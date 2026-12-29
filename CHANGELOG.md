@@ -16,6 +16,8 @@ Duplicate email safeguard + traceable digest.
 ### Verified
 - 30 test suites: digest shows `v1.10.2 · install <id>` + project link; repair removes duplicates
   and preserves the reminder toggle.
+- Final packaging: prebuilt generic Android **1.1.0** APK committed (`dist/ai-coach-android-1.1.0.apk`),
+  README/UPDATE/QA/developer docs and screenshots aligned to v1.10.2.
 
 ## [1.10.1] - 2026-12-29
 Diagnosing mixed-version / duplicate coach emails.

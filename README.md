@@ -615,8 +615,9 @@ Google sign-in keeps working.
 
 ### Get and install it
 
-**Option 1 — download the prebuilt APK:** [`dist/ai-coach-android-1.0.0.apk`](dist/ai-coach-android-1.0.0.apk)
-(SHA-256 `a6cca6f75479d21e3ec494082903e1595c99cc6e5e613d081e0677fab0d7c005`).
+**Option 1 — download the prebuilt generic APK:** [`dist/ai-coach-android-1.1.0.apk`](dist/ai-coach-android-1.1.0.apk)
+(SHA-256 `65B1B664FD222336AF87478815CF6B17D6B62B839CBC795EA50CF22BAAA3FAA5`). This build has no
+embedded URL: paste your `/exec` URL once on first run, or use Option 2/3 for a no-link build.
 
 **Option 2 — download the latest build from CI:** GitHub → **Actions → Android APK → latest run →
 Artifacts → `ai-coach-android-debug`**.
@@ -724,7 +725,7 @@ android/                # Android launcher app (Chrome Custom Tabs, API 26+)
   app/src/main/res/                                     # layout, strings, theme, icons
   app/build.gradle                                      # minSdk 26, targetSdk 34, version
   README.md                                             # APK build/compatibility notes
-dist/ai-coach-android-1.0.0.apk   # prebuilt universal APK (debug-signed, sideload)
+dist/ai-coach-android-1.1.0.apk   # prebuilt generic universal APK (debug-signed, sideload)
 tests/run-tests.js        # 15-suite Node harness (VM sandbox, mocked GAS APIs)
 tests/check-ui-syntax.js  # compiles the inline UI script + a11y contract
 tests/check-docs.js       # doc links/anchors/required sections
