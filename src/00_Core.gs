@@ -3,7 +3,7 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.10.1';
+const APP_VERSION = '1.10.2';
 
 /**
  * Identifies this install in emails and diagnostics. If two copies of the coach run in

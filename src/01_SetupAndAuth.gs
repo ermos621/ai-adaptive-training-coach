@@ -136,6 +136,27 @@ function removeReminderTrigger() {
   PropertiesService.getScriptProperties().setProperty('MORNING_REMINDER', 'false');
 }
 
+/**
+ * Removes every coach trigger and installs exactly one nightly trigger (plus one reminder
+ * if MORNING_REMINDER is on). Use this if duplicate emails come from the same install.
+ * @returns {{removedNightly:number, removedReminders:number}}
+ */
+function repairCoachTriggers() {
+  const props = PropertiesService.getScriptProperties();
+  let removedNightly = 0;
+  let removedReminders = 0;
+  ScriptApp.getProjectTriggers().forEach(t => {
+    const fn = t.getHandlerFunction();
+    if (fn === 'runDailyCoach') { ScriptApp.deleteTrigger(t); removedNightly++; }
+    else if (fn === 'sendMorningReminder') { ScriptApp.deleteTrigger(t); removedReminders++; }
+  });
+  installDailyTrigger();
+  if ((props.getProperty('MORNING_REMINDER') || 'false').toLowerCase() === 'true') {
+    installReminderTrigger();
+  }
+  return { removedNightly: removedNightly, removedReminders: removedReminders };
+}
+
 function triggerInstalled_() {
   return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runDailyCoach');
 }

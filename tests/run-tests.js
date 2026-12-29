@@ -388,6 +388,8 @@ function runSuite() {
     const res = vm.runInContext('runDailyCoach()', sandbox);
     assert.strictEqual(res.status, 'ADJUSTED');
     assert.strictEqual(sentEmails.length, 1);
+    assert.ok(/v1\.10\.2 · install SCRIPT-123/.test(sentEmails[0].body), 'digest must show version + install');
+    assert.ok(/Project: https:\/\/script\.google\.com\/d\/SCRIPT-1234567890ABC\/edit/.test(sentEmails[0].body), 'digest must link the install project');
     assert.strictEqual(futureEv.getTitle(), 'Rest Day');
     assert.strictEqual(futureEv.getDescription().includes('---COACH_META---'), false);
     const parsedMeta = JSON.parse(futureEv.getTag('coach_meta'));
@@ -450,7 +452,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.10.1');
+    assert.strictEqual(state.appVersion, '1.10.2');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -1072,7 +1074,7 @@ function runSuite() {
     assert.strictEqual(deleted.title, 'Easy Run');
 
     const backup = vm.runInContext('uiExportData()', sandbox);
-    assert.strictEqual(backup.appVersion, '1.10.1');
+    assert.strictEqual(backup.appVersion, '1.10.2');
     assert.ok(backup.profile && typeof backup.profile.goals === 'string');
     assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
     assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');
@@ -1112,7 +1114,7 @@ function runSuite() {
     assert.ok(sentEmails.length > before, 'reminder email should be sent');
     assert.ok(/Today's training/i.test(sentEmails[sentEmails.length - 1].subject));
     assert.ok(/Easy Run/.test(sentEmails[sentEmails.length - 1].body));
-    assert.ok(/v1\.10\.1 · install SCRIPT-123/.test(sentEmails[sentEmails.length - 1].body),
+    assert.ok(/v1\.10\.2 · install SCRIPT-123/.test(sentEmails[sentEmails.length - 1].body),
       'mails must name their version and install; got: ' + sentEmails[sentEmails.length - 1].body.split('\n')[0]);
     const diag = vm.runInContext('uiGetDiagnostics()', sandbox);
     assert.strictEqual(diag.installId, 'SCRIPT-1234567890ABC');
@@ -1223,6 +1225,26 @@ function runSuite() {
     vm.runInContext(`uiImportActivities(${JSON.stringify(many)}, 'COROS')`, sandbox);
     const stored = JSON.parse(propsStore.get('IMPORTED_ACTIVITIES'));
     assert.strictEqual(stored.length, 40, 'imports should be capped at the most recent 40 rows');
+  });
+
+  test('30. Repair nightly schedule removes duplicate coach triggers', () => {
+    const env = createMockEnv();
+    const { sandbox, propsStore, triggers } = env;
+    seedKeys(propsStore);
+    triggers.push(
+      { getHandlerFunction: () => 'runDailyCoach' },
+      { getHandlerFunction: () => 'runDailyCoach' },
+      { getHandlerFunction: () => 'sendMorningReminder' }
+    );
+    propsStore.set('MORNING_REMINDER', 'true');
+    const msg = vm.runInContext('uiRepairSchedule()', sandbox);
+    assert.ok(/removed 2 nightly and 1 reminder/.test(msg), msg);
+    assert.strictEqual(triggers.filter(t => t.getHandlerFunction() === 'runDailyCoach').length, 1);
+    assert.strictEqual(triggers.filter(t => t.getHandlerFunction() === 'sendMorningReminder').length, 1);
+    propsStore.set('MORNING_REMINDER', 'false');
+    vm.runInContext('uiRepairSchedule()', sandbox);
+    assert.strictEqual(triggers.filter(t => t.getHandlerFunction() === 'runDailyCoach').length, 1);
+    assert.strictEqual(triggers.filter(t => t.getHandlerFunction() === 'sendMorningReminder').length, 0);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED!`);

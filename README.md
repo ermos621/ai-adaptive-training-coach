@@ -2,7 +2,7 @@
 
 **A private, self-hosted training coach that reads your Strava workouts, writes your Google Calendar, and adapts your plan every night — for free, inside your own Google account.**
 
-> **Release:** `v1.10.1` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
+> **Release:** `v1.10.2` · **Runtime:** Google Apps Script (V8) · **Servers:** none · **Cost:** free (your own Gemini free-tier key)
 
 You do **not** need to know how to code to install this. You need about **20–30 minutes**, a Google account, and a Strava account. Follow the steps in order — every screen name in this guide matches exactly what you will see.
 
@@ -48,7 +48,7 @@ After the walkthrough you will have:
 
 > **Important:** this is a **single-user, bring-your-own-project** app. Each person installs their own copy in their own Google account. There is no shared server and nobody else can see your data.
 
-### Screenshots (v1.10.1)
+### Screenshots (v1.10.2)
 
 Representative screenshots of the current UI using sample data:
 
@@ -286,7 +286,7 @@ Your file list should show exactly: `00_Core.gs`, `01_SetupAndAuth.gs`, `02_Prov
 1. In the Apps Script editor, click **Deploy** (top right) → **New deployment**.
 2. Click the **gear icon** next to "Select type" → choose **Web app**.
 3. Fill in:
-   - **Description:** `v1.10.1`
+   - **Description:** `v1.10.2`
    - **Execute as:** `Me` ← required
    - **Who has access:** `Only myself` ← required
 4. Click **Deploy**.
@@ -421,9 +421,9 @@ Work through this once. If all boxes pass, you are done.
 
 | # | Check | Where | Expected |
 |---|---|---|---|
-| 1 | Version | Dashboard footer | `v1.10.1 (schema 2)` |
+| 1 | Version | Dashboard footer | `v1.10.2 (schema 2)` |
 | 2 | Time zone | Top banner (if any) | No warning, or set Project Settings to your zone |
-| 3 | Self-tests | Dashboard → **More coach tools** → **Run self-tests** | "All built-in unit self-tests passed (v1.10.1)" |
+| 3 | Self-tests | Dashboard → **More coach tools** → **Run self-tests** | "All built-in unit self-tests passed (v1.10.2)" |
 | 4 | APIs | Dashboard → **More coach tools** → **Check my setup** | Green toast listing Gemini models |
 | 5 | Strava badge | Header | `Strava: Connected` |
 | 6 | Appearance | Header toolbar | 5-step **Text** bar + **Dark mode / Light mode** toggle work and are remembered |
@@ -431,7 +431,7 @@ Work through this once. If all boxes pass, you are done.
 | 8 | Calendar | calendar.google.com | `Training` calendar exists with workouts |
 | 9 | Next 7 days | Dashboard panel | Your upcoming sessions listed |
 | 10 | Last update | Dashboard → **Last coach update** | A status and time (after the first run; "No updates yet" before that) |
-| 11 | Diagnostics | Dashboard → **More coach tools** → **Show diagnostics** | `v1.10.1 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes · install <id>` |
+| 11 | Diagnostics | Dashboard → **More coach tools** → **Show diagnostics** | `v1.10.2 · schema 2 · TZ <your zone> · trigger ON · meta migrated yes · install <id>` |
 | 12 | Tomorrow morning | `Training` calendar | Tomorrow's session is present |
 
 ---
@@ -516,7 +516,7 @@ You normally do **nothing** — just train and let Strava sync.
 | Symptom | Cause | Fix |
 |---|---|---|
 | No last run / stale warning | Trigger off, or Google deleted a failing trigger | **Turn on nightly updates** again. |
-| Coach emails show an **older version** (e.g. `v1.4.1`) or a different install id | A second, older copy of the coach is still running in another Google account/project, sending its own nightly digest | In Gmail, **Show original** on that email to see its sender account. Open script.google.com **in that account** → the old AI Adaptive Training Coach project → **Triggers** (clock icon) → delete `runDailyCoach` and `sendMorningReminder`, or delete the project. The current install's email shows its own id (`Show diagnostics` → `install`). |
+| Coach emails show an **older version** (e.g. `v1.4.1`) or a different install id | A second, older copy of the coach is still running in another Google account/project, sending its own nightly digest | In Gmail, **Show original** on that email to see its sender account. Open script.google.com **in that account** → the old AI Adaptive Training Coach project → **Triggers** (clock icon) → delete `runDailyCoach` and `sendMorningReminder`, or delete the project. The current install's email shows its own id (`Show diagnostics` → `install`) and digest mails end with a **Project:** link. If duplicate mails come from the same version, use **More coach tools → Repair nightly schedule**. |
 | Runs at the wrong hour | Apps Script project time zone | Fix **Project Settings → Time Zone**, then re-enable the trigger. |
 | No digest emails | Option off, or no changes, or spam folder | Tick **Email me a short summary** in the profile; check spam. |
 | "This app is blocked" for Gmail | Workspace domain restriction | A personal Google account is the safest option. |
@@ -736,7 +736,7 @@ docs/                     # user guide, coaching review, update guide, audit
 ### Commands
 
 ```bash
-node tests/run-tests.js        # 29 suites: unit, integration, security, models, timezone
+node tests/run-tests.js        # 30 suites: unit, integration, security, models, timezone
 node tests/check-ui-syntax.js  # inline JS + accessibility contract
 node tests/check-ui-theme.js   # light/dark contrast, 5-stage text bar, hero photo, a11y contract
 node tests/check-code-quality.js # syntax, headers/comments, unique GAS globals, guarded endpoints
@@ -760,7 +760,7 @@ npm i -g @google/clasp
 cp .clasp.json.example .clasp.json   # then paste your scriptId and rootDir "src"
 clasp login
 clasp push
-clasp deploy --description "v1.10.1"
+clasp deploy --description "v1.10.2"
 ```
 
 Or run the installer non-interactively after the first sign-in:
@@ -782,7 +782,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Never commit API keys, tokens or `.cla
 | [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | Visual direction, accessibility research, typography/colour decisions and photo credit |
 | [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) | Where to edit prompts/models/endpoints, quality rules and safe manual-edit checklist |
 | [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Security audit findings, fixes and residual risks (v1.4.1) |
-| [`docs/QA_REPORT.md`](docs/QA_REPORT.md) | Regression scenarios, bugs fixed and limits (v1.10.1) |
+| [`docs/QA_REPORT.md`](docs/QA_REPORT.md) | Regression scenarios, bugs fixed and limits (v1.10.2) |
 | [`docs/COACHING_REVIEW.md`](docs/COACHING_REVIEW.md) | The multisport coach's review: scorecard, evidence behind the guardrails, and honest limitations |
 | [`docs/UPDATE.md`](docs/UPDATE.md) | Step-by-step upgrade and rollback instructions |
 | [`docs/PRODUCTION_READINESS_AUDIT.md`](docs/PRODUCTION_READINESS_AUDIT.md) | The full v0.9.0 audit and what was fixed in v1.0.0 (context for reviewers) |

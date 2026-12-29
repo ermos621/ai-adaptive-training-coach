@@ -792,6 +792,16 @@ function uiRunSelfTests() {
   return `All built-in unit self-tests passed (v${APP_VERSION}).`;
 }
 
+/**
+ * Repairs this install's schedule: removes duplicate coach triggers and reinstalls one
+ * nightly trigger (plus the reminder when enabled).
+ */
+function uiRepairSchedule() {
+  Auth.assertOwner();
+  const r = repairCoachTriggers();
+  return `Schedule repaired: removed ${r.removedNightly} nightly and ${r.removedReminders} reminder trigger(s); one nightly schedule is active.`;
+}
+
 function uiGetDiagnostics() {
   Auth.assertOwner();
   const props = PropertiesService.getScriptProperties();

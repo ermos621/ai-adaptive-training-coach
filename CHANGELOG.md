@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.10.2] - 2026-12-29
+Duplicate email safeguard + traceable digest.
+
+### Added
+- **More coach tools → Repair nightly schedule** (`uiRepairSchedule` → `repairCoachTriggers()`):
+  removes all `runDailyCoach` / `sendMorningReminder` triggers for this install and reinstalls
+  exactly one nightly trigger (plus the reminder if `MORNING_REMINDER` is on).
+- Digest emails now end with `Project: https://script.google.com/d/<scriptId>/edit`, so the
+  sending project is one click away.
+
+### Verified
+- 30 test suites: digest shows `v1.10.2 · install <id>` + project link; repair removes duplicates
+  and preserves the reminder toggle.
+
 ## [1.10.1] - 2026-12-29
 Diagnosing mixed-version / duplicate coach emails.
 

@@ -131,7 +131,8 @@ const required = [
   ['check-in accordion', /id="checkinDetails"/],
   ['sticky profile save', /class="sticky-save"/],
   ['collapsible insights', /id="insightsDetails"/],
-  ['collapsible race form', /id="addRaceDetails"/]
+  ['collapsible race form', /id="addRaceDetails"/],
+  ['repair nightly schedule', /Repair nightly schedule/]
 ];
 for (const [label, re] of required) {
   if (!re.test(html)) fail(`missing ${label}`);

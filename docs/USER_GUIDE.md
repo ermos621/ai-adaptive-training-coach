@@ -1,4 +1,4 @@
-# 📘 AI Adaptive Training Coach — User Guide (v1.10.1)
+# 📘 AI Adaptive Training Coach — User Guide (v1.10.2)
 
 ## 1. How It Works (Why It Saves ~95% of AI Tokens)
 Instead of sending your whole workout history to an AI every day, this app splits work into two layers:
@@ -121,7 +121,8 @@ In **Season & Races**, add an optional **target finish time** (e.g. sub-1:50 hal
 - **HTTP 429 from Gemini:** keep **Auto-fallback** checked in **Athlete Profile & AI** so the coach switches to a high-quota Flash-Lite model.
 - **Model dropdown only shows Auto:** save your Gemini key first, then press **Load available models**. If it fails, check the key and network connection; a free key will not list paid-only models.
 - **No activities in “Check Strava data”:** the coach reads only your own activities with a start time in the last 7 days. If Strava shows them, reconnect Strava (full localhost URL required) and re-check; Hevy sessions come via Strava descriptions or your optional Hevy key.
-- **Emails show an older version or a different install id:** another, older copy of the coach is still running in a different Google account/project. Open the email's **Show original** to see the sender account, then in that account open script.google.com → the old coach project → **Triggers** (clock icon) → delete `runDailyCoach` / `sendMorningReminder`, or delete that project. The current install always prints `v1.10.1 · install <id>` and **Show diagnostics** shows the same install id.
+- **Emails show an older version or a different install id:** another, older copy of the coach is still running in a different Google account/project. Open the email's **Show original** to see the sender account, then in that account open script.google.com → the old coach project → **Triggers** (clock icon) → delete `runDailyCoach` / `sendMorningReminder`, or delete that project. The current install always prints `v1.10.2 · install <id>` and **Show diagnostics** shows the same install id.
+- **Two emails from the same version:** **More coach tools → Repair nightly schedule** removes duplicate `runDailyCoach` / `sendMorningReminder` triggers and installs one nightly trigger (plus the reminder if enabled). Digest emails end with a **Project:** link to the sending script.
 - **No last run / stale warning:** open **Dashboard → Show diagnostics**. If `trigger OFF`, click **Turn on nightly updates**. Apps Script triggers can be dropped by Google after repeated failures — reinstalling fixes it.
 - **Reset the 28-day memory:** in **Project Settings → Script Properties**, delete `LOAD_HISTORY_28D`, `COACH_MEMORY`, `LAST_RUN_AT`, `LAST_RUN_STATUS` and `LAST_RUN_DETAIL`.
 - **Reset calendar metadata migration:** delete `META_TAG_MIGRATION` (the app re-runs the migration on the next load).

@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.10.1**);
+automatic update. These steps move an existing install to the current release (**v1.10.2**);
 they also work for future releases.
 
 ## Rules
@@ -57,13 +57,21 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.10.1`
+   - version shows `v1.10.2`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
 6. If the dashboard shows `Nightly updates: Off`, click **Turn on nightly updates**.
 
 ---
+
+## Upgrading to v1.10.2 specifically
+
+- **Repair nightly schedule:** More coach tools → **Repair nightly schedule** removes duplicate
+  `runDailyCoach` / `sendMorningReminder` triggers in this install and installs one of each
+  (reminder only if it was enabled). Use it if two emails arrive from the same version.
+- Digest emails now end with a **Project:** link to the Apps Script project that sent them; the
+  first line still shows version + install id.
 
 ## Upgrading to v1.10.1 specifically
 
@@ -106,7 +114,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.10.1`.
+- Dashboard footer shows `v1.10.2`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

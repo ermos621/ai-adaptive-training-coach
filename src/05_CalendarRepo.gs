@@ -320,7 +320,8 @@ const CalendarRepo = (() => {
       `Triggers: ${reasons.join(' | ')}`,
       `Load: Eval=${acwr.evaluatedLoad} | 7d=${acwr.acute7d} | 28d Avg=${acwr.chronicWeeklyAvg} | ACWR=${acwr.acwr}`,
       `\nCoach Note:\n${String(note || '').slice(0, 1200)}`,
-      `\nUpdates:\n- ${logs.slice(0, 40).join('\n- ')}`
+      `\nUpdates:\n- ${logs.slice(0, 40).join('\n- ')}`,
+      `\nProject: https://script.google.com/d/${installIdentity_().id}/edit`
     ].join('\n'));
     return true;
   }
