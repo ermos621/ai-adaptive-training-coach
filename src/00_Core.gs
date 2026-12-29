@@ -3,7 +3,21 @@
  * Google Apps Script (V8). No external dependencies.
  */
 
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.10.1';
+
+/**
+ * Identifies this install in emails and diagnostics. If two copies of the coach run in
+ * different Google accounts/projects, the `install <id>` line shows which copy sent a mail.
+ */
+function installIdentity_() {
+  let id = 'local';
+  try {
+    if (typeof ScriptApp.getScriptId === 'function' && ScriptApp.getScriptId()) {
+      id = String(ScriptApp.getScriptId());
+    }
+  } catch (_) {}
+  return { id: id, short: id.slice(0, 10) };
+}
 
 const Config = (() => {
   const DEFAULTS = {

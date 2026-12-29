@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.10.1] - 2026-12-29
+Diagnosing mixed-version / duplicate coach emails.
+
+### Changed
+- Every coach email now names its **version and install id**, e.g.
+  `AI Adaptive Training Coach v1.10.1 · install 1LDbMCpdhi` (first 10 chars of the project id).
+  If a message still says an older version, it came from a **different install/project**.
+- **Show diagnostics** now includes the install id; docs explain how to find and stop an old copy.
+- Version 1.10.1; 29 suites (new assertion for version + install in email and diagnostics).
+
+### Note
+- No code path sends an old version from this project: the digest, error and reminder mails all
+  use the single `APP_VERSION` constant. Mixed versions in one inbox mean a second copy is running.
+
 ## [1.10.0] - 2026-12-19
 UX simplification pass — shorter pages, same editorial theme and colours.
 

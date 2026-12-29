@@ -800,6 +800,7 @@ function uiGetDiagnostics() {
     schemaVersion: parseInt(props.getProperty('SCHEMA_VERSION') || '0', 10) || 0,
     timeZone: Session.getScriptTimeZone(),
     auth: Auth.describe(),
+    installId: installIdentity_().id,
     triggerActive: triggerInstalled_(),
     lastRun: lastRunFromProps_(props),
     metaMigrated: props.getProperty('META_TAG_MIGRATION') === 'done'

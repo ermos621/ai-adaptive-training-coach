@@ -1,7 +1,7 @@
 # Updating an existing installation
 
 This project is deployed **into your own Google account** — there is no central server and no
-automatic update. These steps move an existing install to the current release (**v1.10.0**);
+automatic update. These steps move an existing install to the current release (**v1.10.1**);
 they also work for future releases.
 
 ## Rules
@@ -57,13 +57,23 @@ deployment, then prints the URL. First-time users should read **Step 5 → Optio
 3. Keep your **Project Settings → Time Zone** unchanged.
 4. Open the web app → **Dashboard → Run self-tests**. All built-in tests must pass.
 5. **Dashboard → Check my setup**, then **Show diagnostics**. Confirm:
-   - version shows `v1.10.0`
+   - version shows `v1.10.1`
    - time zone matches your local zone
    - `meta migrated: yes` (v1.0.0+ moves legacy metadata into tags; unchanged since)
    - last run status is sensible.
 6. If the dashboard shows `Nightly updates: Off`, click **Turn on nightly updates**.
 
 ---
+
+## Upgrading to v1.10.1 specifically
+
+- **No data migration.** Re-run the installer or copy `src/` as usual.
+- Coach emails now show `v1.10.1 · install <first 10 chars of the project id>`; **Show diagnostics**
+  shows the same id. This makes a second/old install easy to identify.
+- If emails still arrive with an older version (e.g. `v1.4.1`) or a different install id, another
+  Google account/project still has a copy running. Open **Show original** in Gmail on that email to
+  see its sender account, then open script.google.com in that account → the old coach project →
+  **Triggers** (clock icon) → delete `runDailyCoach` / `sendMorningReminder` (or delete the project).
 
 ## Upgrading to v1.10.0 specifically
 
@@ -96,7 +106,7 @@ Then open the web app and follow the manual steps above.
 
 ## Verify the upgrade
 
-- Dashboard footer shows `v1.10.0`.
+- Dashboard footer shows `v1.10.1`.
 - **Last coach update** appears (or "Never run" if the trigger has not fired yet).
 - **This Week by Sport** shows swim/ride/run/strength volume.
 - **Athlete Profile & AI → Training Zones** shows HR (and power, if FTP set) ranges.

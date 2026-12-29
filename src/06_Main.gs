@@ -47,7 +47,7 @@ function notifyRunError_(now, tz, err) {
     if (!email) return;
     const stack = String((err && (err.stack || err.message)) || err).slice(0, 2000);
     MailApp.sendEmail(email, `[AI Coach Error] ${DateUtil.format(now, tz)}`, [
-      `AI Adaptive Training Coach v${APP_VERSION}`,
+      `AI Adaptive Training Coach v${APP_VERSION} · install ${installIdentity_().short}`,
       '',
       stack
     ].join('\n'));
@@ -236,7 +236,7 @@ function sendMorningReminder() {
       return `- ${e.title}${e.meta && e.meta.isRest ? ' (rest day)' : ''}${body ? '\n  ' + body.replace(/\n/g, '\n  ') : ''}`;
     }).join('\n');
     MailApp.sendEmail(email, `[AI Coach] Today's training (${today})`, [
-      `AI Adaptive Training Coach v${APP_VERSION}`,
+      `AI Adaptive Training Coach v${APP_VERSION} · install ${installIdentity_().short}`,
       `Today (${today}):`,
       lines,
       '',

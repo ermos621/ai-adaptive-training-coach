@@ -316,7 +316,7 @@ const CalendarRepo = (() => {
       return false;
     }
     MailApp.sendEmail(email, `[AI Coach] Plan Updated (${dateStr})`, [
-      `AI Adaptive Training Coach v${APP_VERSION}`,
+      `AI Adaptive Training Coach v${APP_VERSION} · install ${installIdentity_().short}`,
       `Triggers: ${reasons.join(' | ')}`,
       `Load: Eval=${acwr.evaluatedLoad} | 7d=${acwr.acute7d} | 28d Avg=${acwr.chronicWeeklyAvg} | ACWR=${acwr.acwr}`,
       `\nCoach Note:\n${String(note || '').slice(0, 1200)}`,

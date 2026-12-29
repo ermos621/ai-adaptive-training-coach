@@ -1751,6 +1751,7 @@
         showToast('v' + d.appVersion + ' · schema ' + d.schemaVersion + ' · TZ ' + d.timeZone +
           ' · trigger ' + (d.triggerActive ? 'ON' : 'OFF') +
           ' · meta migrated ' + (d.metaMigrated ? 'yes' : 'no') +
+          ' · install ' + String(d.installId || '').slice(0, 10) +
           ' · last run ' + (d.lastRun ? d.lastRun.status : 'never'));
       });
     }

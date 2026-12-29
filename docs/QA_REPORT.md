@@ -1,4 +1,4 @@
-# QA report — v1.10.0 (2026-12-19)
+# QA report — v1.10.1 (2026-12-29)
 
 Scope: web UI, Apps Script endpoints, plan guardrails, data imports, reminders, Android APK.
 Method: 29 Node suites, static checks, headless-Chrome interaction checks (light/dark, five text
@@ -26,6 +26,20 @@ regression pass, not a formal security certification (see [`SECURITY_AUDIT.md`](
 7. **Prompt-injection coverage extended:** activity, check-in, feedback and injury notes are all
    explicitly marked untrusted data in both plan prompts.
 
+## Duplicate / mixed-version emails (investigated 2026-12-29)
+
+- Symptom: inbox has `v1.4.1` digest emails alongside `v1.10.0` ones.
+- Checked: this project's saved code (HEAD) is v1.10.0/v1.10.1; all three email senders use the
+  single `APP_VERSION`; every other Apps Script project in this Google account was pulled and
+  contains no coach code (one second "AI Adaptive Training Coach" project is an empty stub).
+- Conclusion: the `v1.4.1` emails come from a **different install** (another Google account or
+  shared mailbox, or a bound copy), not from this project's code. Cannot be fixed in this repo's
+  code because it is a second copy running its own trigger.
+- Mitigation shipped: emails now include `v1.10.1 · install <id>` and diagnostics shows the install
+  id; docs explain how to locate the other account via **Show original** and remove its triggers.
+- Verification limitation: execution history (`script.processes`) could not be read because the
+  local clasp login lacks that scope; no trigger list API exists for other accounts from here.
+
 ## Scenario matrix
 
 | Area | Scenarios exercised | Result |
@@ -44,7 +58,7 @@ regression pass, not a formal security certification (see [`SECURITY_AUDIT.md`](
 | Models/AI | Paid/free tier detection, Auto choice, model validation, cache invalidation, 401 abort, fallback, prompt schemas | Pass |
 | Auth/security | Owner guard on every endpoint, fail-closed identity, OAuth state required/consumed, secret scan, export redaction | Pass |
 | Android | Debug APK built with baked deployment URL; BuildConfig/DEX contains URL; no-link auto-open path; manifest versionCode 2 | Pass (no physical-device installation in this environment) |
-| Deployment | v1.10.0 pushed and deployed to the existing URL (clasp deployment @16) | Pass |
+| Deployment | v1.10.1 pushed and deployed to the existing URL (clasp deployment @17) | Pass |
 | UX/layout | Today card, check-in open/focus, accordion defaults (basics open; model/optional/zones/insights closed), sticky save, race form close, Strava data shortcut, light/dark + mobile | Pass |
 
 ## Verification commands

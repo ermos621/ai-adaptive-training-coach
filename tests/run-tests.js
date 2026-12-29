@@ -145,6 +145,7 @@ function createMockEnv() {
       })
     },
     ScriptApp: {
+      getScriptId: () => 'SCRIPT-1234567890ABC',
       getProjectTriggers: () => triggers.slice(),
       deleteTrigger: (t) => {
         const idx = triggers.indexOf(t);
@@ -449,7 +450,7 @@ function runSuite() {
     const state = vm.runInContext('getDashboardState()', env.sandbox);
     assertNoDateObjects(state);
     assert.strictEqual(typeof state.todayStr, 'string');
-    assert.strictEqual(state.appVersion, '1.10.0');
+    assert.strictEqual(state.appVersion, '1.10.1');
     assert.ok(state.limits, 'dashboard must expose profile limits');
     assert.ok(Object.prototype.hasOwnProperty.call(state, 'lastRun'));
     assert.ok(state.zones && state.zones.hr, 'dashboard must expose HR zones');
@@ -1071,7 +1072,7 @@ function runSuite() {
     assert.strictEqual(deleted.title, 'Easy Run');
 
     const backup = vm.runInContext('uiExportData()', sandbox);
-    assert.strictEqual(backup.appVersion, '1.10.0');
+    assert.strictEqual(backup.appVersion, '1.10.1');
     assert.ok(backup.profile && typeof backup.profile.goals === 'string');
     assert.ok(Array.isArray(backup.checkins) && Array.isArray(backup.feedback));
     assert.strictEqual(JSON.stringify(backup).includes('GEMINI_API_KEY'), false, 'backup must not include keys');
@@ -1111,6 +1112,10 @@ function runSuite() {
     assert.ok(sentEmails.length > before, 'reminder email should be sent');
     assert.ok(/Today's training/i.test(sentEmails[sentEmails.length - 1].subject));
     assert.ok(/Easy Run/.test(sentEmails[sentEmails.length - 1].body));
+    assert.ok(/v1\.10\.1 · install SCRIPT-123/.test(sentEmails[sentEmails.length - 1].body),
+      'mails must name their version and install; got: ' + sentEmails[sentEmails.length - 1].body.split('\n')[0]);
+    const diag = vm.runInContext('uiGetDiagnostics()', sandbox);
+    assert.strictEqual(diag.installId, 'SCRIPT-1234567890ABC');
     vm.runInContext('uiSetReminders(false)', sandbox);
     assert.strictEqual(propsStore.get('MORNING_REMINDER'), 'false');
     const count = sentEmails.length;
